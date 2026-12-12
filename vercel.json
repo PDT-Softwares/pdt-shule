@@ -1,9 +1,1 @@
-﻿$json = @'
-{
-  "version": 2,
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
-'@
-[System.IO.File]::WriteAllText("$PWD\vercel.json", $json, (New-Object System.Text.UTF8Encoding $false))
+{ "version": 2, "rewrites": [ { "source": "/(.*)", "destination": "/index.html" } ] }
