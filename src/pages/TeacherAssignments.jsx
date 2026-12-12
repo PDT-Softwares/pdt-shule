@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, X, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useSchool } from '../contexts/SchoolContext'
 import { useClasses } from '../hooks/useClasses'
@@ -23,19 +23,24 @@ export default function TeacherAssignments() {
   async function load() {
     if (!schoolId) return
     
+    // Load teachers
     const { data: members } = await supabase
       .from('school_members')
       .select('user_id, profiles(full_name)')
       .eq('school_id', schoolId)
       .in('role', ['teacher', 'classteacher'])
+      
     setTeachers(members ?? [])
 
+    // Load streams
     const { data: str } = await supabase.from('streams').select('*')
     setStreams(str ?? [])
 
+    // Load assignments
     const { data: asg } = await supabase
       .from('teacher_subject_assignments')
       .select('*, subjects(name), classes(name), streams(name)')
+    
     setAssignments(asg ?? [])
   }
 
@@ -70,7 +75,7 @@ export default function TeacherAssignments() {
   return (
     <div>
       <h1>Teacher Assignments</h1>
-      <p className="muted">Assign subjects and classes to teachers.</p>
+      <p className="muted">Assign subjects and classes to teachers. This controls what they see.</p>
 
       <div className="filter-bar" style={{ marginBottom: 24 }}>
         <div>
@@ -87,13 +92,15 @@ export default function TeacherAssignments() {
       {selectedTeacher && (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: 16, borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0 }}>Assignments</h3>
+            <h3 style={{ margin: 0 }}>Assignments for this teacher</h3>
             <button className="primary" onClick={() => setForm({ class_id: '', stream_id: '', subject_id: '' })}>
-              <Plus size={16} /> Add
+              <Plus size={16} /> Add Assignment
             </button>
           </div>
           <table>
-            <thead><tr><th>Subject</th><th>Class</th><th>Stream</th><th style={{ width: 80 }}>Actions</th></tr></thead>
+            <thead>
+              <tr><th>Subject</th><th>Class</th><th>Stream</th><th style={{ width: 80 }}>Actions</th></tr>
+            </thead>
             <tbody>
               {teacherAssignments.length === 0 ? (
                 <tr><td colSpan={4} className="muted" style={{ textAlign: 'center' }}>No assignments yet.</td></tr>
@@ -102,7 +109,9 @@ export default function TeacherAssignments() {
                   <td>{a.subjects?.name}</td>
                   <td>{a.classes?.name}</td>
                   <td>{a.streams?.name ?? 'All'}</td>
-                  <td><button className="danger" onClick={() => handleDelete(a.id)}><Trash2 size={14} /></button></td>
+                  <td>
+                    <button className="danger" onClick={() => handleDelete(a.id)}><Trash2 size={14} /></button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -124,7 +133,7 @@ export default function TeacherAssignments() {
             </div>
 
             <div style={{ marginBottom: 12 }}>
-              <label>Stream</label>
+              <label>Stream (Optional)</label>
               <select value={form.stream_id} onChange={(e) => setForm({ ...form, stream_id: e.target.value })} style={{ width: '100%' }} disabled={!form.class_id}>
                 <option value="">All Streams</option>
                 {filteredStreams.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
