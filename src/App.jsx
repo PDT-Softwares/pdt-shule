@@ -1,5 +1,4 @@
 ﻿import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
-import PageLoader from './components/PageLoader'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { SchoolProvider, useSchool } from './contexts/SchoolContext'
 import { ThemeProvider } from './contexts/ThemeContext'
@@ -15,6 +14,7 @@ import StudentProfile from './pages/StudentProfile'
 import Classes from './pages/Classes'
 import Subjects from './pages/Subjects'
 import Terms from './pages/Terms'
+import Assessments from './pages/Assessments'
 import Marks from './pages/Marks'
 import Reports from './pages/Reports'
 import Attendance from './pages/Attendance'
@@ -25,41 +25,48 @@ import Teachers from './pages/Teachers'
 import Schools from './pages/Schools'
 import PlatformDashboard from './pages/PlatformDashboard'
 
+// Auth is checked from the local session, so this is brief.
+// Renders nothing until the user is known, then passes through.
 function RequireAuth() {
   const { user, loading } = useAuth()
-  if (loading) return <div style={{ padding: 40 }}>Loading…</div>
+  if (loading) return null
   if (!user) return <Navigate to="/login" replace />
   return <Outlet />
 }
 
+// The workspace renders while the school loads, so the page is never blank.
 function RequireSchool() {
-  const { currentSchool, loading, memberships, isPlatformAdmin } = useSchool()
-  if (loading) return <div style={{ padding: 40 }}>Loading…</div>
+  const { loading, memberships, isPlatformAdmin } = useSchool()
   if (isPlatformAdmin) return <Navigate to="/app/admin" replace />
-  
-  if (memberships && memberships.length === 0) {
+
+  if (!loading && memberships && memberships.length === 0) {
     return (
-      <div style={{ padding: 40 }}>
-        <h1>No School Assigned</h1>
-        <p>You are not a member of any school yet. Please contact the PDT Shule platform administrator.</p>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--bg)' }}>
+        <div className="ui-card" style={{ maxWidth: 420, textAlign: 'center' }}>
+          <h1 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 700 }}>No school assigned</h1>
+          <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
+            You are not a member of any school yet. Please contact the PDT Shule platform administrator.
+          </p>
+        </div>
       </div>
     )
   }
-  if (!currentSchool) return <div style={{ padding: 40 }}>Loading school…</div>
+
   return <Outlet />
 }
 
-// RequireRole - allows access if role matches, OR if allowAdmin is true and user is admin
+// Role guard. It waits until the school and its role are known, so a refresh
+// on a restricted page doesn't redirect before the role has loaded.
 function RequireRole({ roles }) {
-  const { currentRole, loading } = useSchool()
-  if (loading) return <div style={{ padding: 40 }}>Loading…</div>
+  const { currentSchool, currentRole, loading } = useSchool()
+  if (loading || !currentSchool) return null
   if (roles.includes(currentRole)) return <Outlet />
   return <Navigate to="/app" replace />
 }
 
 function RequirePlatformAdmin() {
   const { isPlatformAdmin, loading } = useSchool()
-  if (loading) return <div style={{ padding: 40 }}>Loading…</div>
+  if (loading) return null
   if (!isPlatformAdmin) return <Navigate to="/app" replace />
   return <Outlet />
 }
@@ -67,8 +74,8 @@ function RequirePlatformAdmin() {
 function RootRedirect() {
   const { user, loading: authLoading } = useAuth()
   const { isPlatformAdmin, memberships, loading: schoolLoading } = useSchool()
-  
-  if (authLoading || schoolLoading) return <div style={{ padding: 40 }}>Loading…</div>
+
+  if (authLoading || schoolLoading) return null
   if (!user) return <Navigate to="/login" replace />
   if (isPlatformAdmin) return <Navigate to="/app/admin" replace />
   if (memberships && memberships.length > 0) return <Navigate to="/app" replace />
@@ -88,7 +95,7 @@ export default function App() {
               <Route element={<RequireAuth />}>
                 <Route path="/" element={<RootRedirect />} />
 
-                {/* Platform Admin Routes */}
+                {/* Platform admin routes */}
                 <Route element={<RequirePlatformAdmin />}>
                   <Route path="/app/admin" element={<PlatformAdminLayout />}>
                     <Route index element={<PlatformDashboard />} />
@@ -96,10 +103,15 @@ export default function App() {
                   </Route>
                 </Route>
 
-                {/* School Workspace Routes */}
+                {/* School workspace routes */}
                 <Route element={<RequireSchool />}>
                   <Route path="/app" element={<WorkspaceLayout />}>
                     <Route index element={<Dashboard />} />
+
+                    {/* Links used by the dashboard bottom nav */}
+                    <Route path="dashboard" element={<Navigate to="/app" replace />} />
+                    <Route path="settings" element={<Navigate to="/app" replace />} />
+
                     <Route path="ai" element={<AI />} />
                     <Route path="timetable" element={<Timetable />} />
                     <Route path="announcements" element={<Announcements />} />
@@ -112,6 +124,7 @@ export default function App() {
                       <Route path="classes" element={<Classes />} />
                       <Route path="subjects" element={<Subjects />} />
                       <Route path="terms" element={<Terms />} />
+                      <Route path="assessments" element={<Assessments />} />
                       <Route path="reports" element={<Reports />} />
                       <Route path="attendance" element={<Attendance />} />
                     </Route>

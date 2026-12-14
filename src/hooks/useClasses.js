@@ -18,10 +18,11 @@ export function useClasses() {
     setLoading(true)
     setError('')
 
-    // 1. Pata classes zote za shule
+    // 1. Classes of the current school only
     const { data: allData, error: allErr } = await supabase
       .from('classes')
       .select('*')
+      .eq('school_id', schoolId)
       .order('level', { ascending: true, nullsFirst: false })
       .order('name', { ascending: true })
 
@@ -32,23 +33,24 @@ export function useClasses() {
     }
     setAllClasses(allData ?? [])
 
-    // 2. Kama ni admin, classes = zote
+    // 2. Admin sees all classes in this school
     if (currentRole === 'admin') {
       setClasses(allData ?? [])
       setLoading(false)
       return
     }
 
-    // 3. Kama ni class teacher, classes = zile alizopewa tu
+    // 3. Other staff see only classes they're assigned to in this school
     const { data: assignments } = await supabase
       .from('teacher_subject_assignments')
       .select('class_id')
+      .eq('school_id', schoolId)
       .eq('teacher_id', user.id)
 
     const classIds = [...new Set((assignments ?? []).map(a => a.class_id))]
     const filtered = (allData ?? []).filter(c => classIds.includes(c.id))
 
-    // 3b. Hakikisha class ya classteacher ipo
+    // 3b. Include the class teacher's own class in this school
     if (currentSchool?.class_id) {
       const hasClass = filtered.some(c => c.id === currentSchool.class_id)
       if (!hasClass) {
@@ -76,6 +78,7 @@ export function useClasses() {
       .from('classes')
       .update(patch)
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -85,6 +88,7 @@ export function useClasses() {
       .from('classes')
       .delete()
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }

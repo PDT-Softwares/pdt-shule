@@ -17,9 +17,15 @@ export function useTerms() {
     setError('')
 
     const [yRes, tRes] = await Promise.all([
-      supabase.from('academic_years').select('*').order('name', { ascending: false }),
-      supabase.from('terms')
+      supabase
+        .from('academic_years')
+        .select('*')
+        .eq('school_id', schoolId)
+        .order('name', { ascending: false }),
+      supabase
+        .from('terms')
         .select('*, academic_years(id, name)')
+        .eq('school_id', schoolId)
         .order('created_at', { ascending: true }),
     ])
 
@@ -52,6 +58,7 @@ export function useTerms() {
       .from('academic_years')
       .delete()
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -75,26 +82,35 @@ export function useTerms() {
       .from('terms')
       .delete()
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
 
   async function setCurrentYear(id) {
-    await supabase.from('academic_years').update({ is_current: false }).eq('school_id', schoolId)
+    await supabase
+      .from('academic_years')
+      .update({ is_current: false })
+      .eq('school_id', schoolId)
     const { error: err } = await supabase
       .from('academic_years')
       .update({ is_current: true })
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
 
   async function setCurrentTerm(id) {
-    await supabase.from('terms').update({ is_current: false }).eq('school_id', schoolId)
+    await supabase
+      .from('terms')
+      .update({ is_current: false })
+      .eq('school_id', schoolId)
     const { error: err } = await supabase
       .from('terms')
       .update({ is_current: true })
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -104,6 +120,7 @@ export function useTerms() {
       .from('academic_years')
       .update(patch)
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -113,6 +130,7 @@ export function useTerms() {
       .from('terms')
       .update(patch)
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }

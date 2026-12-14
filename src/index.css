@@ -818,7 +818,9 @@ tbody tr:hover { background: var(--surface-2); }
   .sidebar-desktop { display: none !important; }
   .header-desktop { display: none !important; }
   main { padding: 16px !important; padding-bottom: 100px !important; }
-}/* ===== Login page ===== */
+}
+
+/* ===== Login page ===== */
 .login-blob {
   position: absolute;
   border-radius: 50%;
@@ -960,9 +962,14 @@ tbody tr:hover { background: var(--surface-2); }
 .login-footer strong {
   color: var(--text);
   font-weight: 700;
-}/* ===== Dashboard animations ===== */
+}
+
+/* ===== Dashboard animations =====
+   "backwards" fill: the start state applies during any delay, and nothing
+   is kept after the animation ends. A kept transform would make fixed
+   dialogs drift off-centre. */
 .anim-in {
-  animation: animIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: animIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 @keyframes animIn {
   from { opacity: 0; transform: translateY(16px) scale(0.98); }
@@ -987,12 +994,17 @@ tbody tr:hover { background: var(--surface-2); }
   box-shadow: 0 12px 28px rgba(0,0,0,0.10);
 }
 
-/* Progress bars animate width on mount */
-.ui-card [style*="width:"] {
-  animation: barGrow 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+/* Progress bars grow from the left on first show.
+   Scoped to bar fills only. */
+.mp-bar > span,
+.ta-bar > span,
+.fu-bar > span {
+  transform-origin: left center;
+  animation: barGrow 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 @keyframes barGrow {
-  from { width: 0 !important; }
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
 }
 
 /* ===== Floating navbar animations ===== */
@@ -1046,11 +1058,13 @@ tbody tr:hover { background: var(--surface-2); }
 @keyframes dotFade {
   from { opacity: 0; transform: scale(0.3); }
   to   { opacity: 1; transform: scale(1); }
-}/* ===== AI Assistant ===== */
+}
+
+/* ===== AI Assistant ===== */
 .ai-page {
   max-width: 900px;
   margin: 0 auto;
-  animation: animIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: animIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .ai-header {
@@ -1126,7 +1140,7 @@ tbody tr:hover { background: var(--surface-2); }
   text-align: center;
   padding: 40px 20px;
   margin: auto;
-  animation: fadeIn 0.6s ease both;
+  animation: fadeIn 0.6s ease backwards;
 }
 .ai-empty-icon {
   width: 64px;
@@ -1170,7 +1184,7 @@ tbody tr:hover { background: var(--surface-2); }
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  animation: msgIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: msgIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .ai-row-user { flex-direction: row-reverse; }
 @keyframes msgIn {
@@ -1263,7 +1277,9 @@ tbody tr:hover { background: var(--surface-2); }
 }
 .ai-send:active:not(:disabled) {
   transform: scale(0.94);
-}/* ===== Students page ===== */
+}
+
+/* ===== Students page ===== */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -1285,23 +1301,20 @@ tbody tr:hover { background: var(--surface-2); }
 @media (max-width: 768px) {
   .table-desktop { display: none; }
   .cards-mobile { display: block; }
-}.dash-col-3 { grid-column: span 3; }
+}
+
+.dash-col-3 { grid-column: span 3; }
 @media (max-width: 900px) {
   .dash-col-3 { grid-column: span 6; }
 }
 @media (max-width: 500px) {
   .dash-col-3 { grid-column: span 12; }
 }
+
 /* ===== Teachers badges ===== */
 .badge-primary { background: var(--primary-soft); color: var(--primary-hover); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
 
-/* ===== Responsive table/cards ===== */
-.table-desktop { display: block; }
-.cards-mobile { display: none; }
-@media (max-width: 768px) {
-  .table-desktop { display: none; }
-  .cards-mobile { display: block; }
-}.badge-danger { background: var(--danger-soft); color: var(--danger); }
 /* ============================================================
    PRINT — A4 PORTRAIT (For Report Cards)
    ============================================================ */
@@ -1314,15 +1327,13 @@ tbody tr:hover { background: var(--surface-2); }
   html, body {
     background: #fff !important;
     color: #000 !important;
-    font-size: 9pt !important; /* Punguza font kiasi */
+    font-size: 9pt !important;
   }
 
-  /* Ficha kila kitu isipokuwa report-cards */
   .no-print, .sidebar-desktop, .header-desktop, .bottom-nav, .ui-card {
     display: none !important;
   }
 
-  /* Hakikisha report card inaanza juu */
   main, .dash-wrap {
     padding: 0 !important;
     margin: 0 !important;
@@ -1340,7 +1351,6 @@ tbody tr:hover { background: var(--surface-2); }
     page-break-after: auto;
   }
 
-  /* Punguza ukubwa wa vichwa */
   .rc-school-name {
     font-size: 16pt !important;
     margin-bottom: 2mm !important;
@@ -1355,23 +1365,20 @@ tbody tr:hover { background: var(--surface-2); }
     margin: 2mm 0 !important;
   }
 
-  /* Punguza ukubwa wa jedwali la alama */
   .rc-table th, .rc-table td {
     font-size: 8pt !important;
     padding: 1.5mm 2mm !important;
   }
 
-  /* Punguza graph */
   .rc-graph {
     margin: 2mm 0 !important;
     padding: 2mm !important;
     page-break-inside: avoid;
   }
   .rc-graph svg {
-    height: 100px !important; /* Punguza urefu wa graph */
+    height: 100px !important;
   }
 
-  /* Punguza comment */
   .rc-comment {
     margin: 2mm 0 !important;
     padding: 2mm !important;
@@ -1382,7 +1389,6 @@ tbody tr:hover { background: var(--surface-2); }
     font-size: 9pt !important;
   }
 
-  /* Signatures */
   .rc-signatures {
     margin-top: 10mm !important;
     gap: 30mm !important;
@@ -1390,7 +1396,9 @@ tbody tr:hover { background: var(--surface-2); }
   .rc-sig-line {
     height: 20px !important;
   }
-}/* ===== Bottom Nav ===== */
+}
+
+/* ===== Bottom Nav ===== */
 .bottom-nav {
   display: none;
 }
@@ -1455,7 +1463,7 @@ tbody tr:hover { background: var(--surface-2); }
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: fadeIn 0.2s ease;
+  animation: drawerFade 0.2s ease backwards;
 }
 
 .drawer-content {
@@ -1467,7 +1475,7 @@ tbody tr:hover { background: var(--surface-2); }
   flex-direction: column;
   max-height: 85vh;
   box-shadow: 0 -10px 40px rgba(0,0,0,0.2);
-  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .drawer-header {
@@ -1531,7 +1539,7 @@ tbody tr:hover { background: var(--surface-2); }
   transform: scale(0.98);
 }
 
-@keyframes fadeIn {
+@keyframes drawerFade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
@@ -1539,4 +1547,161 @@ tbody tr:hover { background: var(--surface-2); }
 @keyframes slideUp {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+/* ============================================================
+   ANIMATION SYSTEM
+   Shared motion for pages, lists, banners, dialogs and bars.
+   ============================================================ */
+
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.18s;
+  --dur: 0.32s;
+  --dur-slow: 0.5s;
+}
+
+@keyframes rv-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes rv-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes rv-left {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes rv-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes rv-scale {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes bd-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Single-element entrances. Add these classes to any element. */
+.reveal-up    { animation: rv-up var(--dur-slow) var(--ease-out) backwards; }
+.reveal-down  { animation: rv-down var(--dur) var(--ease-out) backwards; }
+.reveal-left  { animation: rv-left var(--dur) var(--ease-out) backwards; }
+.reveal-fade  { animation: rv-fade var(--dur) ease backwards; }
+.reveal-scale { animation: rv-scale var(--dur) var(--ease-out) backwards; }
+
+/* Delay helpers, placed after the entrances so they take effect */
+.delay-1 { animation-delay: 0.05s; }
+.delay-2 { animation-delay: 0.10s; }
+.delay-3 { animation-delay: 0.15s; }
+.delay-4 { animation-delay: 0.20s; }
+.delay-5 { animation-delay: 0.25s; }
+.delay-6 { animation-delay: 0.30s; }
+
+/* Staggered children: wrap a grid or list in .stagger */
+.stagger > * { animation: rv-up var(--dur-slow) var(--ease-out) backwards; }
+.stagger > *:nth-child(1) { animation-delay: 0.00s; }
+.stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.stagger > *:nth-child(3) { animation-delay: 0.10s; }
+.stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.stagger > *:nth-child(5) { animation-delay: 0.20s; }
+.stagger > *:nth-child(6) { animation-delay: 0.25s; }
+.stagger > *:nth-child(7) { animation-delay: 0.30s; }
+.stagger > *:nth-child(8) { animation-delay: 0.35s; }
+.stagger > *:nth-child(n+9) { animation-delay: 0.40s; }
+
+/* Table rows fade in with a short stagger on first render */
+tbody tr { animation: row-in var(--dur) var(--ease-out) backwards; }
+tbody tr:nth-child(1)  { animation-delay: 0.02s; }
+tbody tr:nth-child(2)  { animation-delay: 0.05s; }
+tbody tr:nth-child(3)  { animation-delay: 0.08s; }
+tbody tr:nth-child(4)  { animation-delay: 0.11s; }
+tbody tr:nth-child(5)  { animation-delay: 0.14s; }
+tbody tr:nth-child(6)  { animation-delay: 0.17s; }
+tbody tr:nth-child(7)  { animation-delay: 0.20s; }
+tbody tr:nth-child(8)  { animation-delay: 0.23s; }
+tbody tr:nth-child(9)  { animation-delay: 0.26s; }
+tbody tr:nth-child(10) { animation-delay: 0.29s; }
+tbody tr:nth-child(n+11) { animation-delay: 0.32s; }
+
+/* Cards inside links lift on hover */
+a > .ui-card,
+a .ui-card {
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) ease;
+}
+a:hover > .ui-card,
+a:hover .ui-card {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Dialogs: backdrop fades, sheet scales in on desktop and slides up on phones.
+   Covers .modal-backdrop and every portal dialog with aria-modal="true". */
+.modal-backdrop,
+[aria-modal="true"] {
+  animation: bd-in 0.2s ease backwards;
+}
+.modal-backdrop > .modal,
+[aria-modal="true"] > * {
+  animation: sheet-in var(--dur) var(--ease-out) backwards;
+}
+@media (max-width: 640px) {
+  .modal-backdrop > .modal,
+  [aria-modal="true"] > * {
+    animation-name: sheet-up;
+  }
+}
+
+/* Banners and alerts slide in from above when they appear.
+   Skeletons are excluded because they use aria-busy. */
+[role="alert"],
+[role="status"]:not([aria-busy="true"]) {
+  animation: rv-down var(--dur) var(--ease-out) backwards;
+}
+
+/* Keyboard focus ring for buttons and links */
+button:focus-visible,
+a:focus-visible,
+[role="radio"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Reduced motion: keep state changes, drop the movement.
+   The spinner stays slow enough to read as activity. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spin {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* Print: no motion at all */
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

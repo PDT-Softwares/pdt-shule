@@ -17,6 +17,7 @@ export function useAnnouncements() {
     const { data, error: err } = await supabase
       .from('announcements')
       .select('*')
+      .eq('school_id', schoolId)
       .order('created_at', { ascending: false })
     if (err) setError(err.message)
     else setAnnouncements(data ?? [])
@@ -38,6 +39,7 @@ export function useAnnouncements() {
       .from('announcements')
       .update(patch)
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -47,6 +49,7 @@ export function useAnnouncements() {
       .from('announcements')
       .delete()
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, useMemo } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Sparkles, X, Loader2, Settings as SettingsIcon, Printer, User, BookOpen } from 'lucide-react'
 import { useTimetable } from '../hooks/useTimetable'
 import { useClasses } from '../hooks/useClasses'
@@ -11,11 +12,11 @@ import PageFooter from '../components/PageFooter'
 import ConfirmModal from '../components/ConfirmModal'
 
 const WEEK_DAYS = [
-  { value: 1, label: 'Mon' },
-  { value: 2, label: 'Tue' },
-  { value: 3, label: 'Wed' },
-  { value: 4, label: 'Thu' },
-  { value: 5, label: 'Fri' },
+  { value: 1, label: 'Mon', long: 'Monday' },
+  { value: 2, label: 'Tue', long: 'Tuesday' },
+  { value: 3, label: 'Wed', long: 'Wednesday' },
+  { value: 4, label: 'Thu', long: 'Thursday' },
+  { value: 5, label: 'Fri', long: 'Friday' },
 ]
 
 const SCHOOL_LEVELS = [
@@ -23,6 +24,256 @@ const SCHOOL_LEVELS = [
   { value: 'junior_secondary', label: 'Junior Secondary' },
   { value: 'senior_secondary', label: 'Senior Secondary' },
 ]
+
+const pageCss = `
+  .tt-page { padding-bottom: 40px; }
+
+  .tt-header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .tt-title { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .tt-sub { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .tt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tt-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; border-radius: 999px; white-space: nowrap;
+  }
+
+  .tt-filters {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px; align-items: end; padding: 16px; margin-bottom: 16px;
+  }
+  .tt-caption {
+    display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted);
+  }
+  .tt-input {
+    width: 100%; height: 46px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); font-size: 16px; box-sizing: border-box;
+  }
+  .tt-input:focus {
+    outline: none; border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  .tt-input:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .tt-banner {
+    margin: 0 0 16px; padding: 12px 14px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; line-height: 1.5; border: 1px solid;
+    word-break: break-word;
+  }
+  .tt-banner.is-error { background: var(--danger-soft); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
+  .tt-banner.is-warning { background: var(--warning-soft); color: var(--warning); border-color: rgba(245, 158, 11, 0.35); }
+  .tt-banner.is-info { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+
+  .tt-section { padding: 20px; margin-bottom: 20px; }
+  .tt-section-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .tt-section-title {
+    margin: 0; font-size: 16px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .tt-section-sub { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+  .tt-table-wrap {
+    overflow-x: auto; border: 1px solid var(--border); border-radius: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tt-table {
+    width: 100%; min-width: 760px; border-collapse: separate;
+    border-spacing: 0; table-layout: fixed;
+  }
+  .tt-table th, .tt-table td {
+    border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+    padding: 8px; text-align: center; vertical-align: middle; font-size: 13px;
+  }
+  .tt-table tr > *:last-child { border-right: none; }
+  .tt-table tbody tr:last-child > * { border-bottom: none; }
+
+  .tt-corner, .tt-day {
+    text-align: left; width: 96px; font-weight: 700;
+    background: var(--surface-2); color: var(--text);
+  }
+  .tt-period-head { background: var(--surface-2); }
+  .tt-period-num { font-weight: 700; font-size: 12px; }
+  .tt-period-time { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .tt-break-head, .tt-break-cell {
+    background: repeating-linear-gradient(45deg, var(--surface-2), var(--surface-2) 6px, var(--surface) 6px, var(--surface) 12px);
+  }
+  .tt-break-head {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+    color: var(--text-muted); text-transform: uppercase;
+  }
+
+  .tt-cell {
+    width: 100%; min-height: 60px; padding: 6px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px dashed var(--border); border-radius: 10px;
+    background: var(--surface); color: var(--text); box-shadow: none;
+  }
+  .tt-cell.has-slot {
+    border-style: solid; border-color: transparent; background: var(--primary-soft);
+  }
+  .tt-cell.is-static { cursor: default; }
+  button.tt-cell { cursor: pointer; }
+  button.tt-cell:hover:not(:disabled) {
+    transform: none; border-color: var(--primary);
+  }
+
+  .tt-slot { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+  .tt-subject {
+    font-weight: 700; font-size: 12px; line-height: 1.3;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .tt-meta { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tt-empty { font-size: 12px; color: var(--text-muted); }
+
+  .tt-mobile { display: none; }
+  .tt-day-card { padding: 14px; margin-bottom: 10px; }
+  .tt-day-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+  .tt-day-list {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .tt-row-btn, .tt-row-static {
+    width: 100%; min-height: 48px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 10px;
+    border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+    text-align: left; box-shadow: none; box-sizing: border-box;
+  }
+  .tt-row-btn { cursor: pointer; }
+  .tt-row-btn:hover:not(:disabled) { transform: none; border-color: var(--primary); }
+  .tt-row-btn.has-slot, .tt-row-static.has-slot {
+    background: var(--primary-soft); border-color: transparent;
+  }
+  .tt-slot-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; min-width: 84px; }
+  .tt-slot-body { flex: 1; min-width: 0; }
+  .tt-day-break {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--text-muted); text-align: center;
+    padding: 6px; border-radius: 8px; background: var(--surface-2);
+  }
+
+  .tt-skel-grid {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+  }
+  .tt-skel {
+    position: relative; overflow: hidden;
+    background: var(--surface-2); border-radius: 8px;
+  }
+  .tt-skel::after {
+    content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.07) 50%, transparent 100%);
+    animation: tt-shimmer 1.6s ease-in-out infinite;
+  }
+  @keyframes tt-shimmer { 100% { transform: translateX(100%); } }
+
+  .tt-backdrop {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(2, 6, 23, 0.6);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .tt-sheet {
+    width: 100%; max-width: 480px; max-height: 90vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+  .tt-sheet.is-wide { max-width: 560px; }
+  .tt-sheet-head {
+    flex-shrink: 0; display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--border);
+  }
+  .tt-sheet-title { margin: 0; font-size: 18px; font-weight: 700; }
+  .tt-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px; }
+  .tt-sheet-foot {
+    flex-shrink: 0; display: flex; gap: 8px; justify-content: flex-end;
+    flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--border);
+  }
+  .tt-close {
+    padding: 6px; background: transparent; border: none; cursor: pointer;
+    color: var(--text-muted); box-shadow: none;
+  }
+  .tt-close:hover:not(:disabled) { transform: none; color: var(--text); }
+  .tt-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .tt-field-label { font-size: 13px; font-weight: 600; }
+  .tt-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tt-group {
+    padding: 14px; border-radius: 12px; background: var(--surface-2);
+    border: 1px solid var(--border); margin-bottom: 14px;
+  }
+  .tt-group-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; }
+  .tt-subjects {
+    max-height: 280px; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .tt-subject-option {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+  .tt-subject-option:hover { background: var(--surface-2); }
+
+  .tt-print-root { display: none; }
+
+  @media (max-width: 820px) {
+    .tt-desktop { display: none !important; }
+    .tt-mobile { display: block; }
+  }
+  @media (max-width: 640px) {
+    .tt-title { font-size: 22px; }
+    .tt-filters { grid-template-columns: 1fr; }
+    .tt-grid2 { grid-template-columns: 1fr; }
+    .tt-backdrop { align-items: flex-end; padding: 0; }
+    .tt-sheet, .tt-sheet.is-wide {
+      max-width: 100%; max-height: 92vh;
+      border-radius: 16px 16px 0 0; border-bottom: none;
+    }
+    .tt-sheet-head, .tt-sheet-foot { padding-left: 16px; padding-right: 16px; }
+    .tt-sheet-body { padding: 16px; }
+    .tt-sheet-foot button { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tt-skel::after { animation: none; }
+  }
+
+  @media print {
+    @page { size: A4 landscape; margin: 10mm; }
+    html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+    body * { visibility: hidden !important; }
+    .tt-print-root, .tt-print-root * { visibility: visible !important; }
+    .tt-print-root {
+      display: block !important; position: absolute; left: 0; top: 0; width: 100%;
+      background: #fff; color: #000; font-size: 11px;
+    }
+    .tt-print-root .tt-print-school { font-size: 15px; font-weight: 700; }
+    .tt-print-root .tt-print-title { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .tt-print-root .tt-print-meta { font-size: 11px; margin-top: 2px; }
+    .tt-print-root table {
+      width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 10px;
+    }
+    .tt-print-root th, .tt-print-root td {
+      border: 1px solid #000; padding: 4px; color: #000; text-align: center; vertical-align: middle;
+    }
+    .tt-print-root th {
+      background: #e5e5e5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .tt-print-root .tt-day { text-align: left; background: #f2f2f2 !important; }
+    .tt-print-root .tt-break-head, .tt-print-root .tt-break-cell { background: #f2f2f2 !important; }
+    .tt-print-root .tt-cell { border: none; background: none !important; padding: 0; min-height: 0; }
+    .tt-print-root .tt-subject { white-space: normal; font-size: 11px; }
+    .tt-print-root .tt-meta { white-space: normal; font-size: 9px; }
+    .tt-print-root .tt-print-sign { display: flex; gap: 40px; margin-top: 28px; }
+    .tt-print-root .tt-print-sign div {
+      flex: 1; border-top: 1px solid #000; padding-top: 4px; font-size: 11px;
+      border-left: none; border-right: none; border-bottom: none;
+    }
+  }
+`
 
 function formatTime(totalMinutes) {
   let h = Math.floor(totalMinutes / 60) % 24
@@ -64,7 +315,7 @@ function buildColumns(settings) {
     if (p === teaAfter) {
       columns.push({
         type: 'break',
-        label: 'TEA BREAK',
+        label: 'Tea break',
         startTime: formatTime(currentMinutes),
         endTime: formatTime(currentMinutes + Number(settings.health_break_minutes)),
       })
@@ -74,7 +325,7 @@ function buildColumns(settings) {
     if (p === lunchAfter) {
       columns.push({
         type: 'break',
-        label: 'LUNCH BREAK',
+        label: 'Lunch break',
         startTime: formatTime(currentMinutes),
         endTime: formatTime(currentMinutes + Number(settings.lunch_break_minutes)),
       })
@@ -82,6 +333,157 @@ function buildColumns(settings) {
     }
   }
   return columns
+}
+
+function dayLabel(value) {
+  return WEEK_DAYS.find((d) => d.value === value)?.long ?? ''
+}
+
+function Skel({ w = '100%', h = 14, r = 6, style }) {
+  return <div className="tt-skel" style={{ width: w, height: h, borderRadius: r, ...style }} />
+}
+
+function TimetableSkeleton() {
+  return (
+    <section className="ui-card tt-section" role="status" aria-busy="true" aria-label="Loading timetable">
+      <Skel w={200} h={16} />
+      <Skel w={320} h={12} style={{ marginTop: 8 }} />
+      <div className="tt-skel-grid" style={{ marginTop: 18 }}>
+        {Array.from({ length: 30 }).map((_, i) => (
+          <Skel key={i} h={56} r={10} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Field({ label, htmlFor, children }) {
+  return (
+    <div className="tt-field">
+      <label htmlFor={htmlFor} className="tt-field-label">{label}</label>
+      {children}
+    </div>
+  )
+}
+
+function CellContent({ slot, showMeta, emptyLabel }) {
+  if (!slot) return <span className="tt-empty">{emptyLabel}</span>
+  return (
+    <span className="tt-slot">
+      <span className="tt-subject">{slot.subjects?.name ?? 'Subject'}</span>
+      {showMeta && (
+        <span className="tt-meta">
+          {slot.classes?.name}
+          {slot.streams?.name ? ` · ${slot.streams.name}` : ''}
+        </span>
+      )}
+    </span>
+  )
+}
+
+// Desktop grid. Pass onCellClick to make cells editable; omit it for read-only and print.
+function TimetableGrid({ columns, getCell, onCellClick, showMeta, emptyLabel, responsive = true }) {
+  return (
+    <div className={`tt-table-wrap ${responsive ? 'tt-desktop' : ''}`}>
+      <table className="tt-table">
+        <thead>
+          <tr>
+            <th className="tt-corner">Day</th>
+            {columns.map((col, idx) =>
+              col.type === 'break' ? (
+                <th key={`b-${idx}`} className="tt-break-head">{col.label}</th>
+              ) : (
+                <th key={`l-${idx}`} className="tt-period-head">
+                  <div className="tt-period-num">Period {col.period}</div>
+                  <div className="tt-period-time">{col.startTime} – {col.endTime}</div>
+                </th>
+              )
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {WEEK_DAYS.map((d) => (
+            <tr key={d.value}>
+              <th scope="row" className="tt-day">{d.long}</th>
+              {columns.map((col, idx) => {
+                if (col.type === 'break') {
+                  return <td key={`b-${idx}`} className="tt-break-cell" aria-hidden="true" />
+                }
+                const slot = getCell(d.value, col.period)
+                const label = `${d.long}, period ${col.period}: ${slot?.subjects?.name ?? 'empty'}`
+                return (
+                  <td key={`l-${idx}`}>
+                    {onCellClick ? (
+                      <button
+                        type="button"
+                        className={`tt-cell ${slot ? 'has-slot' : ''}`}
+                        onClick={() => onCellClick(d.value, col.period)}
+                        aria-label={label}
+                      >
+                        <CellContent slot={slot} showMeta={showMeta} emptyLabel={emptyLabel} />
+                      </button>
+                    ) : (
+                      <div className={`tt-cell is-static ${slot ? 'has-slot' : ''}`} aria-label={label}>
+                        <CellContent slot={slot} showMeta={showMeta} emptyLabel={emptyLabel} />
+                      </div>
+                    )}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// Phone layout: one card per day, listed top to bottom
+function TimetableList({ columns, getCell, onCellClick, showMeta, emptyLabel }) {
+  return (
+    <div className="tt-mobile">
+      {WEEK_DAYS.map((d) => (
+        <section key={d.value} className="ui-card tt-day-card">
+          <h3 className="tt-day-title">{d.long}</h3>
+          <ul className="tt-day-list">
+            {columns.map((col, idx) => {
+              if (col.type === 'break') {
+                return (
+                  <li key={`b-${idx}`} className="tt-day-break">
+                    {col.label} · {col.startTime} – {col.endTime}
+                  </li>
+                )
+              }
+              const slot = getCell(d.value, col.period)
+              const inner = (
+                <>
+                  <span className="tt-slot-time">P{col.period} · {col.startTime}</span>
+                  <span className="tt-slot-body">
+                    <CellContent slot={slot} showMeta={showMeta} emptyLabel={emptyLabel} />
+                  </span>
+                </>
+              )
+              return (
+                <li key={`l-${idx}`}>
+                  {onCellClick ? (
+                    <button
+                      type="button"
+                      className={`tt-row-btn ${slot ? 'has-slot' : ''}`}
+                      onClick={() => onCellClick(d.value, col.period)}
+                    >
+                      {inner}
+                    </button>
+                  ) : (
+                    <div className={`tt-row-static ${slot ? 'has-slot' : ''}`}>{inner}</div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
 }
 
 export default function Timetable() {
@@ -103,6 +505,8 @@ export default function Timetable() {
   const [formError, setFormError] = useState('')
 
   const [settings, setSettings] = useState(null)
+  const [settingsReady, setSettingsReady] = useState(false)
+  const [settingsLoadError, setSettingsLoadError] = useState('')
   const [settingsBusy, setSettingsBusy] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [settingsForm, setSettingsForm] = useState(null)
@@ -114,16 +518,21 @@ export default function Timetable() {
   const [aiError, setAiError] = useState('')
 
   const [confirmClear, setConfirmClear] = useState(null)
+  const [printing, setPrinting] = useState(null)
 
-  const schoolId = currentSchool?.school.id
-  const selectedClass = classes.find(c => c.id === classId)
-  const selectedStream = streams.find(s => s.id === streamId)
-  const selectedTerm = terms.find(t => t.id === termId)
+  const schoolId = currentSchool?.school?.id
+  const selectedClass = classes.find((c) => c.id === classId)
+  const selectedStream = streams.find((s) => s.id === streamId)
+  const selectedTerm = terms.find((t) => t.id === termId)
 
   const isAdmin = currentRole === 'admin'
   const isClassTeacher = currentRole === 'classteacher'
   const isSubjectTeacher = currentRole === 'teacher'
 
+  const teacherClass = classes.find((c) => c.id === currentSchoolMembership?.class_id)
+  const teacherStream = streams.find((s) => s.id === currentSchoolMembership?.stream_id)
+
+  // Class teacher: lock to their own class and stream
   useEffect(() => {
     if (isClassTeacher && currentSchoolMembership) {
       setClassId(currentSchoolMembership.class_id || '')
@@ -131,6 +540,7 @@ export default function Timetable() {
     }
   }, [isClassTeacher, currentSchoolMembership])
 
+  // Subjects this teacher is assigned to
   useEffect(() => {
     async function load() {
       if (!currentSchoolMembership?.user_id || !schoolId) return
@@ -139,7 +549,7 @@ export default function Timetable() {
         .select('subject_id, subjects(id, name)')
         .eq('teacher_id', currentSchoolMembership.user_id)
         .eq('school_id', schoolId)
-      
+
       const uniqueSubjects = {}
       for (const d of data ?? []) {
         if (d.subjects?.id) uniqueSubjects[d.subjects.id] = d.subjects
@@ -149,34 +559,59 @@ export default function Timetable() {
     load()
   }, [currentSchoolMembership, schoolId])
 
+  // School timetable settings. Created with defaults the first time.
   useEffect(() => {
-    async function load() {
-      if (!schoolId) return
-      let { data } = await supabase
-        .from('school_timetable_settings')
-        .select('*')
-        .eq('school_id', schoolId)
-        .maybeSingle()
+    if (!schoolId) return
+    let cancelled = false
+    setSettingsReady(false)
 
-      if (!data) {
-        const { data: created } = await supabase
+    async function load() {
+      try {
+        let { data, error: readErr } = await supabase
           .from('school_timetable_settings')
-          .insert({ school_id: schoolId })
-          .select()
-          .single()
-        data = created
+          .select('*')
+          .eq('school_id', schoolId)
+          .maybeSingle()
+        if (readErr) throw readErr
+
+        if (!data) {
+          const { data: created, error: insertErr } = await supabase
+            .from('school_timetable_settings')
+            .insert({ school_id: schoolId })
+            .select()
+            .single()
+          if (insertErr) throw insertErr
+          data = created
+        }
+
+        if (!cancelled) {
+          setSettings(data)
+          setSettingsLoadError('')
+        }
+      } catch (err) {
+        console.error('Timetable settings error', err)
+        if (!cancelled) setSettingsLoadError(err.message || 'Could not load timetable settings.')
+      } finally {
+        if (!cancelled) setSettingsReady(true)
       }
-      setSettings(data)
     }
     load()
+    return () => {
+      cancelled = true
+    }
   }, [schoolId])
 
+  // Streams for the chosen class
   useEffect(() => {
     async function load() {
-      if (!schoolId || !classId) { setStreams([]); return }
+      if (!schoolId || !classId) {
+        setStreams([])
+        return
+      }
       const { data } = await supabase
         .from('streams')
         .select('id, name, class_id')
+        .eq('school_id', schoolId)
         .eq('class_id', classId)
         .order('name')
       setStreams(data ?? [])
@@ -184,8 +619,16 @@ export default function Timetable() {
     load()
   }, [schoolId, classId])
 
-  const columns = useMemo(() => settings ? buildColumns(settings) : [], [settings])
+  // Clear the print sheet once the print dialog closes
+  useEffect(() => {
+    const clear = () => setPrinting(null)
+    window.addEventListener('afterprint', clear)
+    return () => window.removeEventListener('afterprint', clear)
+  }, [])
 
+  const columns = useMemo(() => (settings ? buildColumns(settings) : []), [settings])
+
+  // Class timetable slots
   useEffect(() => {
     if (!classId || !termId) return
     async function run() {
@@ -199,6 +642,7 @@ export default function Timetable() {
     run()
   }, [classId, streamId, termId, loadSlots])
 
+  // This teacher's own slots across all classes
   useEffect(() => {
     if (!currentSchoolMembership?.user_id || !schoolId || !termId) return
     async function run() {
@@ -221,16 +665,26 @@ export default function Timetable() {
     return mySlots.find((s) => s.day_of_week === day && s.period === period)
   }
 
+  async function refreshMySlots() {
+    const { data: myData } = await supabase
+      .from('timetable_slots')
+      .select('*, subjects(id, name), classes(id, name), streams(id, name)')
+      .eq('school_id', schoolId)
+      .eq('term_id', termId)
+      .eq('teacher_id', currentSchoolMembership.user_id)
+    setMySlots(myData ?? [])
+  }
+
   function openEditor(day, period, isMySlot = false) {
     if (!isAdmin && !isClassTeacher && !isMySlot) return
     if (!isAdmin && isMySlot && !isClassTeacher) return
 
     const existing = isMySlot ? mySlotAt(day, period) : slotAt(day, period)
-    
-    setEditing({ 
-      day, 
-      period, 
-      existing, 
+
+    setEditing({
+      day,
+      period,
+      existing,
       isMySlot,
       subject_id: existing?.subject_id ?? '',
       class_id: existing?.class_id ?? (isClassTeacher ? currentSchoolMembership?.class_id : ''),
@@ -239,13 +693,23 @@ export default function Timetable() {
     setFormError('')
   }
 
-  function closeEditor() { setEditing(null); setFormError('') }
+  function closeEditor() {
+    setEditing(null)
+    setFormError('')
+  }
 
   async function handleSave() {
-    if (!editing.subject_id) { setFormError('Pick a subject.'); return }
-    if (!editing.class_id) { setFormError('Pick a class.'); return }
-    
-    setBusy(true); setFormError('')
+    if (!editing.subject_id) {
+      setFormError('Pick a subject.')
+      return
+    }
+    if (!editing.class_id) {
+      setFormError('Pick a class.')
+      return
+    }
+
+    setBusy(true)
+    setFormError('')
     try {
       await upsertSlot({
         class_id: editing.class_id,
@@ -258,55 +722,53 @@ export default function Timetable() {
       })
       const data = await loadSlots({ classId, streamId, termId })
       setSlots(data)
-      if (isClassTeacher) {
-        const { data: myData } = await supabase
-          .from('timetable_slots')
-          .select('*, subjects(id, name), classes(id, name), streams(id, name)')
-          .eq('school_id', schoolId)
-          .eq('term_id', termId)
-          .eq('teacher_id', currentSchoolMembership.user_id)
-        setMySlots(myData ?? [])
-      }
+      if (isClassTeacher) await refreshMySlots()
       closeEditor()
-    } catch (err) { setFormError(err.message) }
+    } catch (err) {
+      setFormError(err.message)
+    }
     setBusy(false)
   }
 
   async function handleClear() {
-    if (!editing.existing) { closeEditor(); return }
-    if (!confirmClear) { setConfirmClear({ classId: editing.class_id, streamId: editing.stream_id, day: editing.day, period: editing.period }); return }
+    if (!editing.existing) {
+      closeEditor()
+      return
+    }
+    if (!confirmClear) {
+      setConfirmClear({
+        classId: editing.class_id,
+        streamId: editing.stream_id,
+        day: editing.day,
+        period: editing.period,
+      })
+    }
   }
 
   async function confirmHandleClear() {
     if (!confirmClear) return
     setBusy(true)
     try {
-      await deleteSlot({ 
-        classId: confirmClear.classId, 
-        streamId: confirmClear.streamId, 
-        termId, 
-        day: confirmClear.day, 
-        period: confirmClear.period 
+      await deleteSlot({
+        classId: confirmClear.classId,
+        streamId: confirmClear.streamId,
+        termId,
+        day: confirmClear.day,
+        period: confirmClear.period,
       })
       const data = await loadSlots({ classId, streamId, termId })
       setSlots(data)
-      if (isClassTeacher) {
-        const { data: myData } = await supabase
-          .from('timetable_slots')
-          .select('*, subjects(id, name), classes(id, name), streams(id, name)')
-          .eq('school_id', schoolId)
-          .eq('term_id', termId)
-          .eq('teacher_id', currentSchoolMembership.user_id)
-        setMySlots(myData ?? [])
-      }
+      if (isClassTeacher) await refreshMySlots()
       setConfirmClear(null)
       closeEditor()
-    } catch (err) { setFormError(err.message) }
+    } catch (err) {
+      setFormError(err.message)
+    }
     setBusy(false)
   }
 
   function openSettings() {
-    if (!isAdmin) return
+    if (!isAdmin || !settings) return
     setSettingsForm({ ...settings })
     setShowSettings(true)
     setSettingsError('')
@@ -315,7 +777,8 @@ export default function Timetable() {
   async function handleSaveSettings(e) {
     e.preventDefault()
     if (!isAdmin) return
-    setSettingsBusy(true); setSettingsError('')
+    setSettingsBusy(true)
+    setSettingsError('')
     try {
       if (Number(settingsForm.health_break_minutes) < 5) throw new Error('Tea break must be at least 5 minutes.')
       if (Number(settingsForm.lunch_break_minutes) < 15) throw new Error('Lunch break must be at least 15 minutes.')
@@ -337,20 +800,30 @@ export default function Timetable() {
         })
         .eq('id', settings.id)
       if (err) throw new Error(err.message)
+
       setSettings({ ...settings, ...settingsForm })
       setShowSettings(false)
-    } catch (err) { setSettingsError(err.message) }
+    } catch (err) {
+      setSettingsError(err.message)
+    }
     setSettingsBusy(false)
   }
 
   async function handleGenerateWithAI() {
     if (!isAdmin) return
-    if (aiSubjects.length === 0) { setAiError('Pick at least one subject.'); return }
-    setAiBusy(true); setAiError('')
+    if (aiSubjects.length === 0) {
+      setAiError('Pick at least one subject.')
+      return
+    }
+    setAiBusy(true)
+    setAiError('')
 
     try {
-      const subjectList = aiSubjects.map(id => subjects.find(s => s.id === id)).filter(Boolean).map(s => s.name)
-      const lessonColumns = columns.filter(c => c.type === 'lesson')
+      const subjectList = aiSubjects
+        .map((id) => subjects.find((s) => s.id === id))
+        .filter(Boolean)
+        .map((s) => s.name)
+      const lessonColumns = columns.filter((c) => c.type === 'lesson')
       const totalSlots = WEEK_DAYS.length * lessonColumns.length
       const streamName = selectedStream?.name || null
 
@@ -366,7 +839,7 @@ CONTEXT:
 - Lunch Break: after period ${settings.lunch_break_after} (${settings.lunch_break_minutes} min)
 
 SUBJECTS:
-${subjectList.map(s => `- ${s}`).join('\n')}
+${subjectList.map((s) => `- ${s}`).join('\n')}
 
 RULES:
 1. Fill exactly ${totalSlots} lesson slots.
@@ -390,13 +863,13 @@ Only JSON.`
 
       const subjectIdByName = {}
       for (const id of aiSubjects) {
-        const s = subjects.find(x => x.id === id)
+        const s = subjects.find((x) => x.id === id)
         if (s) subjectIdByName[s.name.toLowerCase()] = id
       }
 
       const generatedSlots = parsed
-        .filter(item => item.subject)
-        .map(item => {
+        .filter((item) => item.subject)
+        .map((item) => {
           const subjectId = subjectIdByName[String(item.subject).toLowerCase().trim()]
           if (!subjectId) return null
           return {
@@ -423,560 +896,584 @@ Only JSON.`
     setAiBusy(false)
   }
 
-  const canShow = isAdmin ? (classId && termId && settings) : (termId && settings)
-  const teacherClass = classes.find(c => c.id === currentSchoolMembership?.class_id)
-  const teacherStream = streams.find(s => s.id === currentSchoolMembership?.stream_id)
+  function startPrint(kind) {
+    setPrinting(kind)
+    // Give React a moment to draw the print sheet before the dialog opens
+    window.setTimeout(() => window.print(), 60)
+  }
+
+  const canShow = isAdmin ? !!(classId && termId && settings) : !!(termId && settings)
+  const showSkeleton = !!schoolId && !settingsReady
+  const classLabel = isAdmin
+    ? [selectedClass?.name, selectedStream?.name].filter(Boolean).join(' — ')
+    : [teacherClass?.name, teacherStream?.name].filter(Boolean).join(' — ')
+  const termLabel = [selectedTerm?.academic_years?.name, selectedTerm?.name].filter(Boolean).join(' — ')
+
+  const printConfig =
+    printing === 'mine'
+      ? {
+          title: 'My teaching schedule',
+          getCell: mySlotAt,
+          showMeta: true,
+          signatures: false,
+        }
+      : printing === 'class'
+        ? {
+            title: `${classLabel || 'Class'} timetable`,
+            getCell: slotAt,
+            showMeta: false,
+            signatures: true,
+          }
+        : null
+
+  const headerSubtitle = isAdmin
+    ? 'Build and print class timetables.'
+    : 'Your teaching schedule for the selected term.'
 
   return (
-    <div className="timetable-page anim-in" style={{ paddingBottom: 40 }}>
-      {/* Header */}
-      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+    <div className="anim-in tt-page">
+      <style>{pageCss}</style>
+
+      <header className="tt-header">
         <div>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>{isAdmin ? 'Timetable' : 'My Timetable'}</h1>
-          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
-            {isAdmin ? 'Manage class timetables.' : 'Your teaching schedule and class timetable.'}
-          </p>
+          <h1 className="tt-title">{isAdmin ? 'Timetable' : 'My timetable'}</h1>
+          <p className="tt-sub">{headerSubtitle}</p>
         </div>
+
         {settings && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="tt-actions">
             {isAdmin && (
               <>
-                <button onClick={openSettings} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}>
+                <button type="button" onClick={openSettings} className="tt-btn">
                   <SettingsIcon size={16} /> Settings
                 </button>
                 <button
-                  onClick={() => { setShowAIModal(true); setAiSubjects([]); setAiError('') }}
-                  className="primary"
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}
+                  type="button"
+                  onClick={() => {
+                    setShowAIModal(true)
+                    setAiSubjects([])
+                    setAiError('')
+                  }}
+                  className="primary tt-btn"
                 >
-                  <Sparkles size={16} /> AI Generate
+                  <Sparkles size={16} /> AI generate
+                </button>
+                {canShow && (
+                  <button type="button" onClick={() => startPrint('class')} className="tt-btn">
+                    <Printer size={16} /> Print timetable
+                  </button>
+                )}
+              </>
+            )}
+
+            {isClassTeacher && canShow && (
+              <>
+                <button type="button" onClick={() => startPrint('mine')} className="tt-btn">
+                  <Printer size={16} /> Print my schedule
+                </button>
+                <button type="button" onClick={() => startPrint('class')} className="tt-btn">
+                  <Printer size={16} /> Print class timetable
                 </button>
               </>
             )}
-            {canShow && (
-              <button onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}>
+
+            {isSubjectTeacher && canShow && (
+              <button type="button" onClick={() => startPrint('mine')} className="tt-btn">
                 <Printer size={16} /> Print
               </button>
             )}
           </div>
         )}
-      </div>
+      </header>
 
-      {/* Filters */}
-      <div className="no-print filter-bar" style={{ marginBottom: 20 }}>
+      <section className="ui-card tt-filters">
         {isAdmin && (
-          <>
-            <div>
-              <label>Class</label>
-              <select value={classId} onChange={(e) => { setClassId(e.target.value); setStreamId('') }} style={{ minWidth: 180, borderRadius: 999 }}>
-                <option value="">— pick —</option>
-                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            {classId && streams.length > 0 && (
-              <div>
-                <label>Stream</label>
-                <select value={streamId} onChange={(e) => setStreamId(e.target.value)} style={{ minWidth: 140, borderRadius: 999 }}>
-                  <option value="">All Streams</option>
-                  {streams.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-            )}
-          </>
+          <Field label="Class" htmlFor="tt-class">
+            <select
+              id="tt-class"
+              value={classId}
+              onChange={(e) => {
+                setClassId(e.target.value)
+                setStreamId('')
+              }}
+              className="tt-input"
+            >
+              <option value="">Select a class</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </Field>
         )}
-        {isClassTeacher && teacherClass && (
-          <div>
-            <label>Class</label>
-            <input value={`${teacherClass.name}${teacherStream ? ` — ${teacherStream.name}` : ''}`} disabled style={{ minWidth: 180, borderRadius: 999 }} />
-          </div>
+
+        {isAdmin && classId && streams.length > 0 && (
+          <Field label="Stream" htmlFor="tt-stream">
+            <select
+              id="tt-stream"
+              value={streamId}
+              onChange={(e) => setStreamId(e.target.value)}
+              className="tt-input"
+            >
+              <option value="">All streams</option>
+              {streams.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </Field>
         )}
-        <div>
-          <label>Term</label>
-          <select value={termId} onChange={(e) => setTermId(e.target.value)} style={{ minWidth: 200, borderRadius: 999 }}>
-            <option value="">— pick —</option>
+
+        {isClassTeacher && (
+          <Field label="Class" htmlFor="tt-class-ro">
+            <input
+              id="tt-class-ro"
+              value={teacherClass ? (classLabel || teacherClass.name) : 'Not assigned'}
+              disabled
+              className="tt-input"
+            />
+          </Field>
+        )}
+
+        <Field label="Term" htmlFor="tt-term">
+          <select id="tt-term" value={termId} onChange={(e) => setTermId(e.target.value)} className="tt-input">
+            <option value="">Select a term</option>
             {terms.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.academic_years?.name ? `${t.academic_years.name} — ` : ''}{t.name}{t.is_current ? ' (current)' : ''}
               </option>
             ))}
           </select>
-        </div>
-      </div>
+        </Field>
+      </section>
 
-      {error && <p className="error-text">{error}</p>}
-      {!canShow && <p className="muted">{isAdmin ? 'Pick a class and term.' : 'Pick a term.'}</p>}
-      {canShow && loading && <p className="muted">Loading…</p>}
+      {error && <p className="tt-banner is-error" role="alert">{error}</p>}
+      {settingsLoadError && <p className="tt-banner is-error" role="alert">{settingsLoadError}</p>}
+      {isClassTeacher && !teacherClass && (
+        <p className="tt-banner is-warning" role="alert">
+          You are not assigned to a class yet. Ask the administrator to assign one.
+        </p>
+      )}
 
-      {canShow && !loading && (
-        <div>
-          {/* === MY TIMETABLE (Class Teacher only) === */}
+      {showSkeleton && <TimetableSkeleton />}
+
+      {!showSkeleton && !canShow && !settingsLoadError && (
+        <section className="ui-card" style={{ textAlign: 'center', padding: 40 }}>
+          <p className="muted" style={{ margin: 0 }}>
+            {isAdmin ? 'Choose a class and term to view its timetable.' : 'Choose a term to view your schedule.'}
+          </p>
+        </section>
+      )}
+
+      {!showSkeleton && canShow && loading && <TimetableSkeleton />}
+
+      {!showSkeleton && canShow && !loading && (
+        <>
+          {/* Class teacher: my teaching schedule (editable) */}
           {isClassTeacher && (
-            <div style={{ marginBottom: 32 }}>
-              <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-                <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-                  <User size={18} /> My Teaching Schedule
-                </h2>
-                <button onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}>
-                  <Printer size={14} /> Print My Schedule
-                </button>
-              </div>
-              <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                Click any slot to assign a subject you teach. Only your subjects will be shown.
-              </p>
-              <div className="print-timetable">
-                <div className="print-only">
-                  <h2>{currentSchool?.school?.name}</h2>
-                  <div className="print-subtitle">
-                    {selectedTerm?.academic_years?.name} — {selectedTerm?.name}
-                  </div>
-                  <div className="print-title">
-                    My Teaching Schedule
-                  </div>
+            <section className="ui-card tt-section">
+              <div className="tt-section-head">
+                <div>
+                  <h2 className="tt-section-title"><User size={18} /> My teaching schedule</h2>
+                  <p className="tt-section-sub">Tap a slot to assign one of your subjects. Only your subjects are listed.</p>
                 </div>
-                <table className="timetable-grid">
-                  <thead>
-                    <tr>
-                      <th className="corner"></th>
-                      {columns.map((col, idx) => {
-                        if (col.type === 'break') return <th key={`b-${idx}`} className="break-column">{col.label}</th>
-                        return (
-                          <th key={`l-${idx}`} className="period-column">
-                            <div>{col.period}</div>
-                            <span className="period-time">{col.startTime}<br />{col.endTime}</span>
-                          </th>
-                        )
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {WEEK_DAYS.map((d) => (
-                      <tr key={d.value}>
-                        <td className="day-cell">{d.label}</td>
-                        {columns.map((col, idx) => {
-                          if (col.type === 'break') return <td key={`b-${idx}`} className="break-cell"><div className="break-text">{col.label}</div></td>
-                          const slot = mySlotAt(d.value, col.period)
-                          return (
-                            <td
-                              key={`l-${idx}`}
-                              className="lesson-cell"
-                              onClick={() => openEditor(d.value, col.period, true)}
-                              style={{ cursor: 'pointer' }}
-                            >
-                              {slot
-                                ? (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                    <div className="lesson-content">{slot.subjects?.name}</div>
-                                    <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                                      {slot.classes?.name}{slot.streams?.name ? ` (${slot.streams.name})` : ''}
-                                    </div>
-                                  </div>
-                                )
-                                : <div className="lesson-empty no-print">+</div>
-                              }
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
-            </div>
+              <TimetableGrid
+                columns={columns}
+                getCell={mySlotAt}
+                onCellClick={(d, p) => openEditor(d, p, true)}
+                showMeta
+                emptyLabel="+ Add"
+              />
+              <TimetableList
+                columns={columns}
+                getCell={mySlotAt}
+                onCellClick={(d, p) => openEditor(d, p, true)}
+                showMeta
+                emptyLabel="Tap to assign"
+              />
+            </section>
           )}
 
-          {/* === SUBJECT TEACHER: MY TIMETABLE === */}
+          {/* Subject teacher: my schedule (read only) */}
           {isSubjectTeacher && (
-            <div style={{ marginBottom: 32 }}>
-              <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-                <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-                  <User size={18} /> My Teaching Schedule
-                </h2>
-                <button onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}>
-                  <Printer size={14} /> Print
-                </button>
-              </div>
-              <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                Your weekly teaching schedule. View only.
-              </p>
-              <div className="print-timetable">
-                <div className="print-only">
-                  <h2>{currentSchool?.school?.name}</h2>
-                  <div className="print-subtitle">
-                    {selectedTerm?.academic_years?.name} — {selectedTerm?.name}
-                  </div>
-                  <div className="print-title">
-                    My Teaching Schedule
-                  </div>
+            <section className="ui-card tt-section">
+              <div className="tt-section-head">
+                <div>
+                  <h2 className="tt-section-title"><User size={18} /> My teaching schedule</h2>
+                  <p className="tt-section-sub">Your weekly teaching schedule. View only.</p>
                 </div>
-                <table className="timetable-grid">
-                  <thead>
-                    <tr>
-                      <th className="corner"></th>
-                      {columns.map((col, idx) => {
-                        if (col.type === 'break') return <th key={`b-${idx}`} className="break-column">{col.label}</th>
-                        return (
-                          <th key={`l-${idx}`} className="period-column">
-                            <div>{col.period}</div>
-                            <span className="period-time">{col.startTime}<br />{col.endTime}</span>
-                          </th>
-                        )
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {WEEK_DAYS.map((d) => (
-                      <tr key={d.value}>
-                        <td className="day-cell">{d.label}</td>
-                        {columns.map((col, idx) => {
-                          if (col.type === 'break') return <td key={`b-${idx}`} className="break-cell"><div className="break-text">{col.label}</div></td>
-                          const slot = mySlotAt(d.value, col.period)
-                          return (
-                            <td key={`l-${idx}`} className="lesson-cell" style={{ cursor: 'default' }}>
-                              {slot
-                                ? (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                    <div className="lesson-content">{slot.subjects?.name}</div>
-                                    <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                                      {slot.classes?.name}{slot.streams?.name ? ` (${slot.streams.name})` : ''}
-                                    </div>
-                                  </div>
-                                )
-                                : <div className="lesson-empty">—</div>
-                              }
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
-            </div>
+              <TimetableGrid columns={columns} getCell={mySlotAt} showMeta emptyLabel="—" />
+              <TimetableList columns={columns} getCell={mySlotAt} showMeta emptyLabel="Free" />
+            </section>
           )}
 
-          {/* === CLASS TIMETABLE (Class Teacher only) === */}
+          {/* Class teacher: class timetable (read only) */}
           {isClassTeacher && teacherClass && (
-            <div>
-              <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-                <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-                  <BookOpen size={18} /> Class Timetable — {teacherClass.name}{teacherStream ? ` (${teacherStream.name})` : ''}
-                </h2>
-                <button onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}>
-                  <Printer size={14} /> Print Class Timetable
+            <section className="ui-card tt-section">
+              <div className="tt-section-head">
+                <div>
+                  <h2 className="tt-section-title"><BookOpen size={18} /> Class timetable — {classLabel}</h2>
+                  <p className="tt-section-sub">Every subject taught to this class this term.</p>
+                </div>
+              </div>
+              <TimetableGrid columns={columns} getCell={slotAt} emptyLabel="—" />
+              <TimetableList columns={columns} getCell={slotAt} emptyLabel="Free" />
+            </section>
+          )}
+
+          {/* Admin: class timetable (editable) */}
+          {isAdmin && (
+            <section className="ui-card tt-section">
+              <div className="tt-section-head">
+                <div>
+                  <h2 className="tt-section-title"><BookOpen size={18} /> Class timetable — {classLabel}</h2>
+                  <p className="tt-section-sub">Tap a slot to assign a subject.</p>
+                </div>
+              </div>
+              <TimetableGrid
+                columns={columns}
+                getCell={slotAt}
+                onCellClick={(d, p) => openEditor(d, p)}
+                emptyLabel="+ Add"
+              />
+              <TimetableList
+                columns={columns}
+                getCell={slotAt}
+                onCellClick={(d, p) => openEditor(d, p)}
+                emptyLabel="Tap to assign"
+              />
+            </section>
+          )}
+        </>
+      )}
+
+      {/* Print sheet: rendered into <body> so the app layout never hides it */}
+      {printConfig &&
+        canShow &&
+        createPortal(
+          <div className="tt-print-root">
+            <div className="tt-print-school">{currentSchool?.school?.name}</div>
+            <div className="tt-print-title">{printConfig.title}</div>
+            <div className="tt-print-meta">
+              {termLabel}
+              {classLabel && printing === 'class' ? ` · ${classLabel}` : ''}
+            </div>
+            <TimetableGrid
+              columns={columns}
+              getCell={printConfig.getCell}
+              showMeta={printConfig.showMeta}
+              emptyLabel="—"
+              responsive={false}
+            />
+            {printConfig.signatures && (
+              <div className="tt-print-sign">
+                <div>Class teacher's signature</div>
+                <div>Head teacher's signature</div>
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
+
+      {/* Settings (admin) */}
+      {showSettings && settingsForm && isAdmin &&
+        createPortal(
+          <div className="tt-backdrop" role="dialog" aria-modal="true" aria-labelledby="tt-settings-title">
+            <form className="tt-sheet is-wide" onSubmit={handleSaveSettings}>
+              <div className="tt-sheet-head">
+                <div>
+                  <h2 id="tt-settings-title" className="tt-sheet-title">Timetable settings</h2>
+                  <p className="tt-section-sub" style={{ margin: '4px 0 0' }}>
+                    Used to build the period grid for every class.
+                  </p>
+                </div>
+                <button type="button" className="tt-close" onClick={() => setShowSettings(false)} aria-label="Close">
+                  <X size={18} />
                 </button>
               </div>
-              <div className="print-timetable">
-                <div className="print-only">
-                  <h2>{currentSchool?.school?.name}</h2>
-                  <div className="print-subtitle">
-                    {selectedTerm?.academic_years?.name} — {selectedTerm?.name}
-                  </div>
-                  <div className="print-title">
-                    {teacherClass?.name}{teacherStream ? ` — Stream ${teacherStream.name}` : ''} Timetable
-                  </div>
-                </div>
-                <table className="timetable-grid">
-                  <thead>
-                    <tr>
-                      <th className="corner"></th>
-                      {columns.map((col, idx) => {
-                        if (col.type === 'break') return <th key={`b-${idx}`} className="break-column">{col.label}</th>
-                        return (
-                          <th key={`l-${idx}`} className="period-column">
-                            <div>{col.period}</div>
-                            <span className="period-time">{col.startTime}<br />{col.endTime}</span>
-                          </th>
-                        )
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {WEEK_DAYS.map((d) => (
-                      <tr key={d.value}>
-                        <td className="day-cell">{d.label}</td>
-                        {columns.map((col, idx) => {
-                          if (col.type === 'break') return <td key={`b-${idx}`} className="break-cell"><div className="break-text">{col.label}</div></td>
-                          const slot = slotAt(d.value, col.period)
-                          return (
-                            <td key={`l-${idx}`} className="lesson-cell" style={{ cursor: 'default' }}>
-                              {slot
-                                ? <div className="lesson-content">{slot.subjects?.name}</div>
-                                : <div className="lesson-empty">—</div>
-                              }
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
 
-          {/* === ADMIN VIEW === */}
-          {isAdmin && (
-            <div className="print-timetable">
-              <div className="print-only">
-                <h2>{currentSchool?.school?.name}</h2>
-                <div className="print-subtitle">
-                  {selectedTerm?.academic_years?.name} — {selectedTerm?.name}
-                </div>
-                <div className="print-title">
-                  {selectedClass?.name}{selectedStream ? ` — Stream ${selectedStream.name}` : ''} Timetable
-                </div>
-              </div>
-
-              <table className="timetable-grid">
-                <thead>
-                  <tr>
-                    <th className="corner"></th>
-                    {columns.map((col, idx) => {
-                      if (col.type === 'break') return <th key={`b-${idx}`} className="break-column">{col.label}</th>
-                      return (
-                        <th key={`l-${idx}`} className="period-column">
-                          <div>{col.period}</div>
-                          <span className="period-time">{col.startTime}<br />{col.endTime}</span>
-                        </th>
-                      )
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {WEEK_DAYS.map((d) => (
-                    <tr key={d.value}>
-                      <td className="day-cell">{d.label}</td>
-                      {columns.map((col, idx) => {
-                        if (col.type === 'break') return <td key={`b-${idx}`} className="break-cell"><div className="break-text">{col.label}</div></td>
-                        const slot = slotAt(d.value, col.period)
-                        return (
-                          <td
-                            key={`l-${idx}`}
-                            className="lesson-cell"
-                            onClick={() => openEditor(d.value, col.period)}
-                          >
-                            {slot
-                              ? <div className="lesson-content">{slot.subjects?.name}</div>
-                              : <div className="lesson-empty no-print">+</div>
-                            }
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="print-signatures print-only">
-                <div><div className="sig-line" /><div>Class Teacher's Signature</div></div>
-                <div><div className="sig-line" /><div>Head Teacher's Signature</div></div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Settings Modal (Admin only) */}
-      {showSettings && settingsForm && isAdmin && (
-        <div className="modal-backdrop no-print">
-          <form className="modal" onSubmit={handleSaveSettings} style={{ maxWidth: 500, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
-              <h2 style={{ margin: 0, fontSize: 20 }}>Timetable Settings</h2>
-              <button type="button" onClick={() => setShowSettings(false)} style={{ padding: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ padding: 24, overflowY: 'auto', flex: 1 }}>
-              <div style={{ marginBottom: 16 }}>
-                <label>School Level</label>
-                <select value={settingsForm.level} onChange={(e) => setSettingsForm({ ...settingsForm, level: e.target.value })} style={{ width: '100%', borderRadius: 999 }}>
-                  {SCHOOL_LEVELS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
-                </select>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-                <div>
-                  <label>Start Time</label>
-                  <input value={settingsForm.start_time} onChange={(e) => setSettingsForm({ ...settingsForm, start_time: e.target.value })} placeholder="8:20 AM" style={{ width: '100%', borderRadius: 999 }} />
-                </div>
-                <div>
-                  <label>Lesson Length (min)</label>
-                  <input type="number" value={settingsForm.lesson_minutes} onChange={(e) => setSettingsForm({ ...settingsForm, lesson_minutes: e.target.value })} style={{ width: '100%', borderRadius: 999 }} min={30} />
-                </div>
-              </div>
-
-              <div style={{ marginBottom: 16 }}>
-                <label>Periods per day</label>
-                <input type="number" value={settingsForm.periods_per_day} onChange={(e) => setSettingsForm({ ...settingsForm, periods_per_day: e.target.value })} style={{ width: '100%', borderRadius: 999 }} min={4} max={12} />
-              </div>
-
-              <h3 style={{ fontSize: 14, marginTop: 16, marginBottom: 8 }}>Tea Break</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-                <div>
-                  <label>After Period</label>
-                  <input type="number" value={settingsForm.health_break_after} onChange={(e) => setSettingsForm({ ...settingsForm, health_break_after: e.target.value })} style={{ width: '100%', borderRadius: 999 }} min={1} />
-                </div>
-                <div>
-                  <label>Duration (min)</label>
-                  <input type="number" value={settingsForm.health_break_minutes} onChange={(e) => setSettingsForm({ ...settingsForm, health_break_minutes: e.target.value })} style={{ width: '100%', borderRadius: 999 }} min={5} />
-                </div>
-              </div>
-
-              <h3 style={{ fontSize: 14, marginTop: 16, marginBottom: 8 }}>Lunch Break</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 8 }}>
-                <div>
-                  <label>After Period</label>
-                  <input type="number" value={settingsForm.lunch_break_after} onChange={(e) => setSettingsForm({ ...settingsForm, lunch_break_after: e.target.value })} style={{ width: '100%', borderRadius: 999 }} min={2} />
-                </div>
-                <div>
-                  <label>Duration (min)</label>
-                  <input type="number" value={settingsForm.lunch_break_minutes} onChange={(e) => setSettingsForm({ ...settingsForm, lunch_break_minutes: e.target.value })} style={{ width: '100%', borderRadius: 999 }} min={15} />
-                </div>
-              </div>
-
-              {settingsError && <p className="error-text">{settingsError}</p>}
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, padding: '16px 24px', borderTop: '1px solid var(--border)', background: 'var(--surface)', justifyContent: 'flex-end' }}>
-              <button type="button" onClick={() => setShowSettings(false)} disabled={settingsBusy} style={{ borderRadius: 999 }}>Cancel</button>
-              <button type="submit" className="primary" disabled={settingsBusy} style={{ borderRadius: 999, minWidth: 140 }}>{settingsBusy ? 'Saving…' : 'Save Settings'}</button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Edit Slot Modal (Admin OR Class Teacher) */}
-      {editing && (
-        <div className="modal-backdrop no-print">
-          <div className="modal" style={{ maxWidth: 420, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: 20 }}>{editing.existing ? 'Edit Slot' : 'Assign Subject'}</h2>
-                <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
-                  {WEEK_DAYS.find((d) => d.value === editing.day)?.label} — Period {editing.period}
-                </p>
-              </div>
-              <button onClick={closeEditor} style={{ padding: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ padding: 24, overflowY: 'auto', flex: 1 }}>
-              <div style={{ marginBottom: 16 }}>
-                <label>Class</label>
-                <select
-                  value={editing.class_id || ''}
-                  onChange={(e) => setEditing({ ...editing, class_id: e.target.value, stream_id: '' })}
-                  style={{ width: '100%', borderRadius: 999 }}
-                >
-                  <option value="">— pick —</option>
-                  {allClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-
-              {editing.class_id && (
-                <div style={{ marginBottom: 16 }}>
-                  <label>Stream</label>
+              <div className="tt-sheet-body">
+                <Field label="School level" htmlFor="tt-level">
                   <select
-                    value={editing.stream_id || ''}
-                    onChange={(e) => setEditing({ ...editing, stream_id: e.target.value || null })}
-                    style={{ width: '100%', borderRadius: 999 }}
+                    id="tt-level"
+                    value={settingsForm.level}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, level: e.target.value })}
+                    className="tt-input"
                   >
-                    <option value="">All Streams</option>
-                    {streams
-                      .filter(s => s.class_id === editing.class_id)
-                      .map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {SCHOOL_LEVELS.map((l) => (
+                      <option key={l.value} value={l.value}>{l.label}</option>
+                    ))}
                   </select>
-                </div>
-              )}
+                </Field>
 
-              <div style={{ marginBottom: 8 }}>
-                <label>Subject</label>
-                <select
-                  value={editing.subject_id || ''}
-                  onChange={(e) => setEditing({ ...editing, subject_id: e.target.value })}
-                  style={{ width: '100%', borderRadius: 999 }}
-                >
-                  <option value="">— pick —</option>
-                  {(isAdmin ? subjects : teacherSubjects).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-
-              {formError && <p className="error-text">{formError}</p>}
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, padding: '16px 24px', borderTop: '1px solid var(--border)', background: 'var(--surface)', justifyContent: 'flex-end' }}>
-              <button onClick={handleSave} disabled={busy} className="primary" style={{ flex: 1, borderRadius: 999 }}>{busy ? 'Saving…' : 'Save'}</button>
-              {editing.existing && <button onClick={handleClear} disabled={busy} className="danger" style={{ borderRadius: 999 }}>Clear</button>}
-              <button onClick={closeEditor} disabled={busy} style={{ borderRadius: 999 }}>Cancel</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* AI Modal (Admin only) */}
-      {showAIModal && isAdmin && (
-        <div className="modal-backdrop no-print">
-          <div className="modal" style={{ maxWidth: 520, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
-              <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 20 }}><Sparkles size={20} /> AI Auto-Generate</h2>
-              <button onClick={() => setShowAIModal(false)} style={{ padding: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ padding: 24, overflowY: 'auto', flex: 1 }}>
-              <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                AI will generate for <strong>{selectedClass?.name}{selectedStream ? ` — Stream ${selectedStream.name}` : ''}</strong>.
-                <br />
-                {settings.start_time} start · {settings.periods_per_day} periods · {settings.lesson_minutes} min lessons.
-              </p>
-
-              <label style={{ marginBottom: 8 }}>Select subjects</label>
-              <div style={{ maxHeight: 260, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 12, marginBottom: 16 }}>
-                {subjects.map(s => (
-                  <label key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', cursor: 'pointer', fontSize: 14, borderRadius: 999 }}>
-                    <input type="checkbox"
-                      checked={aiSubjects.includes(s.id)}
-                      onChange={() => {
-                        if (aiSubjects.includes(s.id)) setAiSubjects(aiSubjects.filter(id => id !== s.id))
-                        else setAiSubjects([...aiSubjects, s.id])
-                      }}
+                <div className="tt-grid2">
+                  <Field label="Start time" htmlFor="tt-start">
+                    <input
+                      id="tt-start"
+                      value={settingsForm.start_time}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, start_time: e.target.value })}
+                      placeholder="8:20 AM"
+                      className="tt-input"
                     />
-                    {s.name}
-                  </label>
-                ))}
+                  </Field>
+                  <Field label="Lesson length (min)" htmlFor="tt-lesson">
+                    <input
+                      id="tt-lesson"
+                      type="number"
+                      min={30}
+                      inputMode="numeric"
+                      value={settingsForm.lesson_minutes}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, lesson_minutes: e.target.value })}
+                      className="tt-input"
+                    />
+                  </Field>
+                </div>
+
+                <Field label="Periods per day" htmlFor="tt-periods">
+                  <input
+                    id="tt-periods"
+                    type="number"
+                    min={4}
+                    max={12}
+                    inputMode="numeric"
+                    value={settingsForm.periods_per_day}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, periods_per_day: e.target.value })}
+                    className="tt-input"
+                  />
+                </Field>
+
+                <div className="tt-group">
+                  <h3 className="tt-group-title">Tea break</h3>
+                  <div className="tt-grid2">
+                    <Field label="After period" htmlFor="tt-tea-after">
+                      <input
+                        id="tt-tea-after"
+                        type="number"
+                        min={1}
+                        inputMode="numeric"
+                        value={settingsForm.health_break_after}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, health_break_after: e.target.value })}
+                        className="tt-input"
+                      />
+                    </Field>
+                    <Field label="Duration (min)" htmlFor="tt-tea-min">
+                      <input
+                        id="tt-tea-min"
+                        type="number"
+                        min={5}
+                        inputMode="numeric"
+                        value={settingsForm.health_break_minutes}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, health_break_minutes: e.target.value })}
+                        className="tt-input"
+                      />
+                    </Field>
+                  </div>
+                </div>
+
+                <div className="tt-group">
+                  <h3 className="tt-group-title">Lunch break</h3>
+                  <div className="tt-grid2">
+                    <Field label="After period" htmlFor="tt-lunch-after">
+                      <input
+                        id="tt-lunch-after"
+                        type="number"
+                        min={2}
+                        inputMode="numeric"
+                        value={settingsForm.lunch_break_after}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, lunch_break_after: e.target.value })}
+                        className="tt-input"
+                      />
+                    </Field>
+                    <Field label="Duration (min)" htmlFor="tt-lunch-min">
+                      <input
+                        id="tt-lunch-min"
+                        type="number"
+                        min={15}
+                        inputMode="numeric"
+                        value={settingsForm.lunch_break_minutes}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, lunch_break_minutes: e.target.value })}
+                        className="tt-input"
+                      />
+                    </Field>
+                  </div>
+                </div>
+
+                {settingsError && <p className="tt-banner is-error" role="alert">{settingsError}</p>}
               </div>
 
-              {aiError && <p className="error-text">{aiError}</p>}
-            </div>
+              <div className="tt-sheet-foot">
+                <button type="button" onClick={() => setShowSettings(false)} disabled={settingsBusy}>
+                  Cancel
+                </button>
+                <button type="submit" className="primary" disabled={settingsBusy} style={{ minWidth: 140 }}>
+                  {settingsBusy ? 'Saving…' : 'Save settings'}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
-            <div style={{ display: 'flex', gap: 8, padding: '16px 24px', borderTop: '1px solid var(--border)', background: 'var(--surface)', justifyContent: 'flex-end' }}>
-              <button onClick={() => setShowAIModal(false)} disabled={aiBusy} style={{ borderRadius: 999 }}>Cancel</button>
-              <button onClick={handleGenerateWithAI} className="primary" disabled={aiBusy} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}>
-                {aiBusy ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
-                {aiBusy ? 'Generating…' : 'Generate'}
-              </button>
+      {/* Edit slot (admin, or class teacher for their own schedule) */}
+      {editing &&
+        createPortal(
+          <div className="tt-backdrop" role="dialog" aria-modal="true" aria-labelledby="tt-edit-title">
+            <div className="tt-sheet">
+              <div className="tt-sheet-head">
+                <div>
+                  <h2 id="tt-edit-title" className="tt-sheet-title">
+                    {editing.existing ? 'Edit slot' : 'Assign subject'}
+                  </h2>
+                  <p className="tt-section-sub" style={{ margin: '4px 0 0' }}>
+                    {dayLabel(editing.day)} · Period {editing.period}
+                  </p>
+                </div>
+                <button type="button" className="tt-close" onClick={closeEditor} aria-label="Close">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="tt-sheet-body">
+                <Field label="Class" htmlFor="tt-e-class">
+                  <select
+                    id="tt-e-class"
+                    value={editing.class_id || ''}
+                    onChange={(e) => setEditing({ ...editing, class_id: e.target.value, stream_id: '' })}
+                    className="tt-input"
+                  >
+                    <option value="">Select a class</option>
+                    {(allClasses ?? classes).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </Field>
+
+                {editing.class_id && (
+                  <Field label="Stream" htmlFor="tt-e-stream">
+                    <select
+                      id="tt-e-stream"
+                      value={editing.stream_id || ''}
+                      onChange={(e) => setEditing({ ...editing, stream_id: e.target.value || null })}
+                      className="tt-input"
+                    >
+                      <option value="">All streams</option>
+                      {streams
+                        .filter((s) => s.class_id === editing.class_id)
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                    </select>
+                  </Field>
+                )}
+
+                <Field label="Subject" htmlFor="tt-e-subject">
+                  <select
+                    id="tt-e-subject"
+                    value={editing.subject_id || ''}
+                    onChange={(e) => setEditing({ ...editing, subject_id: e.target.value })}
+                    className="tt-input"
+                  >
+                    <option value="">Select a subject</option>
+                    {(isAdmin ? subjects : teacherSubjects).map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </Field>
+
+                {formError && <p className="tt-banner is-error" role="alert">{formError}</p>}
+              </div>
+
+              <div className="tt-sheet-foot">
+                {editing.existing && (
+                  <button type="button" className="danger" onClick={handleClear} disabled={busy}>
+                    Clear slot
+                  </button>
+                )}
+                <button type="button" onClick={closeEditor} disabled={busy}>Cancel</button>
+                <button type="button" className="primary" onClick={handleSave} disabled={busy} style={{ minWidth: 110 }}>
+                  {busy ? 'Saving…' : 'Save'}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
+          </div>,
+          document.body
+        )}
+
+      {/* AI generate (admin) */}
+      {showAIModal && isAdmin && settings &&
+        createPortal(
+          <div className="tt-backdrop" role="dialog" aria-modal="true" aria-labelledby="tt-ai-title">
+            <div className="tt-sheet is-wide">
+              <div className="tt-sheet-head">
+                <div>
+                  <h2 id="tt-ai-title" className="tt-sheet-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Sparkles size={18} /> AI auto-generate
+                  </h2>
+                  <p className="tt-section-sub" style={{ margin: '4px 0 0' }}>
+                    For <strong>{classLabel || 'the selected class'}</strong> · {settings.start_time} start · {settings.periods_per_day} periods · {settings.lesson_minutes} min lessons
+                  </p>
+                </div>
+                <button type="button" className="tt-close" onClick={() => setShowAIModal(false)} aria-label="Close">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="tt-sheet-body">
+                <p className="tt-field-label" style={{ marginBottom: 8 }}>Choose the subjects to include</p>
+                <div className="tt-subjects">
+                  {subjects.map((s) => (
+                    <label key={s.id} className="tt-subject-option">
+                      <input
+                        type="checkbox"
+                        checked={aiSubjects.includes(s.id)}
+                        onChange={() => {
+                          if (aiSubjects.includes(s.id)) setAiSubjects(aiSubjects.filter((id) => id !== s.id))
+                          else setAiSubjects([...aiSubjects, s.id])
+                        }}
+                      />
+                      {s.name}
+                    </label>
+                  ))}
+                </div>
+                <p className="tt-section-sub" style={{ marginTop: 10 }}>
+                  {aiSubjects.length} selected. Existing slots for this class will be replaced where the AI assigns a subject.
+                </p>
+
+                {aiError && <p className="tt-banner is-error" role="alert" style={{ marginTop: 14, marginBottom: 0 }}>{aiError}</p>}
+              </div>
+
+              <div className="tt-sheet-foot">
+                <button type="button" onClick={() => setShowAIModal(false)} disabled={aiBusy}>Cancel</button>
+                <button
+                  type="button"
+                  onClick={handleGenerateWithAI}
+                  className="primary"
+                  disabled={aiBusy || aiSubjects.length === 0}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 140, justifyContent: 'center' }}
+                >
+                  {aiBusy ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
+                  {aiBusy ? 'Generating…' : 'Generate'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {createPortal(
+        <ConfirmModal
+          open={!!confirmClear}
+          title="Clear this slot?"
+          message="The subject will be removed from this period. You can assign a subject again at any time."
+          confirmLabel="Clear"
+          busy={busy}
+          onConfirm={confirmHandleClear}
+          onCancel={() => setConfirmClear(null)}
+        />,
+        document.body
       )}
 
-      {/* Confirm Clear Slot Modal */}
-      <ConfirmModal
-        open={!!confirmClear}
-        title="Clear this slot?"
-        message="Are you sure you want to remove the subject from this slot?"
-        confirmLabel="Clear"
-        busy={busy}
-        onConfirm={confirmHandleClear}
-        onCancel={() => setConfirmClear(null)}
-      />
-
-      <div className="no-print">
-        <PageFooter />
-      </div>
+      <PageFooter />
     </div>
   )
 }

@@ -17,6 +17,7 @@ export function useResources() {
     const { data, error: err } = await supabase
       .from('resources')
       .select('*, subjects(id, name)')
+      .eq('school_id', schoolId)
       .order('created_at', { ascending: false })
     if (err) setError(err.message)
     else setResources(data ?? [])
@@ -44,6 +45,7 @@ export function useResources() {
       .from('resources')
       .update(patch)
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -53,6 +55,7 @@ export function useResources() {
       .from('resources')
       .delete()
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }

@@ -17,6 +17,7 @@ export function useStudents() {
     const { data, error: err } = await supabase
       .from('students')
       .select('*, classes(id, name), streams(id, name)')
+      .eq('school_id', schoolId)
       .order('admission_number', { ascending: true })
     if (err) setError(err.message)
     else setStudents(data ?? [])
@@ -38,6 +39,7 @@ export function useStudents() {
       .from('students')
       .update(patch)
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
@@ -47,6 +49,7 @@ export function useStudents() {
       .from('students')
       .delete()
       .eq('id', id)
+      .eq('school_id', schoolId)
     if (err) throw new Error(err.message)
     await load()
   }
