@@ -8,8 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'PDT Study',
-        short_name: 'PDT Study',
+        name: 'PDT Shule',
+        short_name: 'PDT Shule',
         description: 'Study Smarter. Understand Better. Achieve More.',
         theme_color: '#060B16',
         background_color: '#060B16',
@@ -17,16 +17,8 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: '/',
         icons: [
-          {
-            src: '/logo.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: '/logo.png',
-            sizes: '512x512',
-            type: 'image/png'
-          }
+          { src: '/logo.png', sizes: '192x192', type: 'image/png' },
+          { src: '/logo.png', sizes: '512x512', type: 'image/png' }
         ]
       }
     })

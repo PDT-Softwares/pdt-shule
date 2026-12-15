@@ -1,6 +1,6 @@
 ﻿{
-  "name": "PDT Study",
-  "short_name": "PDT Study",
+  "name": "PDT Shule",
+  "short_name": "PDT Shule",
   "description": "Study Smarter. Understand Better. Achieve More.",
   "start_url": "/",
   "display": "standalone",
@@ -20,4 +20,5 @@
     }
   ]
 }
+
 
