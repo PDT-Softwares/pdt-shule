@@ -2,15 +2,19 @@
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { SchoolProvider, useSchool } from './contexts/SchoolContext'
 import { ThemeProvider } from './contexts/ThemeContext'
+import { isStudentUser } from './lib/studentAccounts'
 
 import Login from './pages/Login'
 import Signup from './pages/Signup'
+import StudentLogin from './pages/StudentLogin'
+import StudentPortal from './pages/StudentPortal'
 import WorkspaceLayout from './layouts/WorkspaceLayout'
 import PlatformAdminLayout from './layouts/PlatformAdminLayout'
 import Dashboard from './pages/Dashboard'
 import AI from './pages/AI'
 import Students from './pages/Students'
 import StudentProfile from './pages/StudentProfile'
+import StudentLogins from './pages/StudentLogins'
 import Classes from './pages/Classes'
 import Subjects from './pages/Subjects'
 import Terms from './pages/Terms'
@@ -25,7 +29,6 @@ import Teachers from './pages/Teachers'
 import Schools from './pages/Schools'
 import PlatformDashboard from './pages/PlatformDashboard'
 
-// Auth is checked from the local session, so this is brief.
 // Renders nothing until the user is known, then passes through.
 function RequireAuth() {
   const { user, loading } = useAuth()
@@ -34,9 +37,11 @@ function RequireAuth() {
   return <Outlet />
 }
 
-// The workspace renders while the school loads, so the page is never blank.
+// Student accounts never belong in the staff workspace
 function RequireSchool() {
+  const { user } = useAuth()
   const { loading, memberships, isPlatformAdmin } = useSchool()
+  if (isStudentUser(user)) return <Navigate to="/portal" replace />
   if (isPlatformAdmin) return <Navigate to="/app/admin" replace />
 
   if (!loading && memberships && memberships.length === 0) {
@@ -55,8 +60,7 @@ function RequireSchool() {
   return <Outlet />
 }
 
-// Role guard. It waits until the school and its role are known, so a refresh
-// on a restricted page doesn't redirect before the role has loaded.
+// Waits until the school and its role are known before deciding
 function RequireRole({ roles }) {
   const { currentSchool, currentRole, loading } = useSchool()
   if (loading || !currentSchool) return null
@@ -77,6 +81,7 @@ function RootRedirect() {
 
   if (authLoading || schoolLoading) return null
   if (!user) return <Navigate to="/login" replace />
+  if (isStudentUser(user)) return <Navigate to="/portal" replace />
   if (isPlatformAdmin) return <Navigate to="/app/admin" replace />
   if (memberships && memberships.length > 0) return <Navigate to="/app" replace />
   return <Navigate to="/login" replace />
@@ -91,9 +96,11 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/student" element={<StudentLogin />} />
 
               <Route element={<RequireAuth />}>
                 <Route path="/" element={<RootRedirect />} />
+                <Route path="/portal" element={<StudentPortal />} />
 
                 {/* Platform admin routes */}
                 <Route element={<RequirePlatformAdmin />}>
@@ -131,6 +138,7 @@ export default function App() {
 
                     <Route element={<RequireRole roles={['admin']} />}>
                       <Route path="teachers" element={<Teachers />} />
+                      <Route path="portal-access" element={<StudentLogins />} />
                     </Route>
                   </Route>
                 </Route>
