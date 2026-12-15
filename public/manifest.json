@@ -1,0 +1,22 @@
+﻿{
+  "name": "PDT Study",
+  "short_name": "PDT Study",
+  "description": "Study Smarter. Understand Better. Achieve More.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060B16",
+  "theme_color": "#060B16",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/pdt-study.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/pdt-study.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
