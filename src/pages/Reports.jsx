@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
-import { Printer, Sparkles, Loader2, User, AlertTriangle, CheckCircle, FileText } from 'lucide-react'
+import { Printer, Sparkles, Loader2, User, AlertTriangle, CheckCircle, FileText, Send } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useClasses } from '../hooks/useClasses'
 import { useTerms } from '../hooks/useTerms'
@@ -8,63 +8,25 @@ import { useSchool } from '../contexts/SchoolContext'
 import { levelFor } from '../lib/assessmentUtils'
 import { generateReportComments } from '../lib/reportComments'
 import PageFooter from '../components/PageFooter'
+import ReportRelease from '../components/ReportRelease'
 
 const reportsCss = `
-  .rp-banner {
-    margin: 0 0 16px;
-    padding: 14px 16px;
-    border-radius: 12px;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
+  .rp-banner { margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; display: flex; align-items: flex-start; gap: 12px; }
   .rp-banner-title { font-size: 15px; font-weight: 700; margin: 0; }
   .rp-banner-sub { font-size: 13px; color: var(--text-muted); margin: 4px 0 0; line-height: 1.5; }
-  .rp-missing-list {
-    margin: 10px 0 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
-  }
-  .rp-missing-list li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-  }
-  .rp-strip {
-    margin-bottom: 12px;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: var(--warning-soft);
-    border: 1px solid rgba(245, 158, 11, 0.35);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-  .rp-notice {
-    margin: 0 0 16px;
-    padding: 12px 14px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    background: var(--danger-soft);
-    color: var(--danger);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-  }
+  .rp-missing-list { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .rp-missing-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+  .rp-strip { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: var(--warning-soft); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 12px; line-height: 1.5; }
+  .rp-notice { margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
   .rp-btn-disabled { opacity: 0.5; cursor: not-allowed; }
+  .rp-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .rp-foot-hint { font-size: 12px; color: var(--text-muted); }
 `
 
 function PerformanceGraph({ studentData, classData, assessment }) {
   if (!assessment) return null
   const width = 400, height = 160
   const padding = { top: 24, right: 20, bottom: 40, left: 40 }
-  const chartW = width - padding.left - padding.right
   const chartH = height - padding.top - padding.bottom
   const barW = 60
   const studentScore = studentData ?? 0
@@ -120,7 +82,9 @@ export default function Reports() {
   const [students, setStudents] = useState([])
   const [assignments, setAssignments] = useState([])
   const [marksByStudent, setMarksByStudent] = useState({})
+  const [releasedIds, setReleasedIds] = useState(() => new Set())
   const [loading, setLoading] = useState(false)
+  const [releasing, setReleasing] = useState(false)
   const [error, setError] = useState('')
   const [printNotice, setPrintNotice] = useState('')
 
@@ -163,12 +127,13 @@ export default function Reports() {
     }
   }, [schoolId, classId])
 
-  // Students, the subjects assigned to this class, and the marks for the chosen assessment
+  // Students, subject assignments, marks, and which reports are already released
   useEffect(() => {
     if (!schoolId || !classId || !termId || !assessmentId) {
       setStudents([])
       setAssignments([])
       setMarksByStudent({})
+      setReleasedIds(new Set())
       setComments({})
       setError('')
       return
@@ -222,31 +187,42 @@ export default function Reports() {
 
       if (stu.length === 0) {
         setMarksByStudent({})
+        setReleasedIds(new Set())
         setLoading(false)
         return
       }
 
-      const { data: mk, error: mErr } = await supabase
-        .from('marks')
-        .select('student_id, score, grade, subject_id, subjects(id, name)')
-        .eq('school_id', schoolId)
-        .eq('term_id', termId)
-        .eq('assessment_id', assessmentId)
-        .in('student_id', stu.map((s) => s.id))
+      const studentIds = stu.map((s) => s.id)
+
+      const [mkRes, relRes] = await Promise.all([
+        supabase
+          .from('marks')
+          .select('student_id, score, grade, subject_id, subjects(id, name)')
+          .eq('school_id', schoolId)
+          .eq('term_id', termId)
+          .eq('assessment_id', assessmentId)
+          .in('student_id', studentIds),
+        supabase
+          .from('report_releases')
+          .select('student_id')
+          .eq('assessment_id', assessmentId)
+          .in('student_id', studentIds),
+      ])
       if (cancelled) return
 
-      if (mErr) {
-        setError(mErr.message)
+      if (mkRes.error || relRes.error) {
+        setError((mkRes.error || relRes.error).message)
         setLoading(false)
         return
       }
 
       const byStudent = {}
-      for (const m of mk ?? []) {
+      for (const m of mkRes.data ?? []) {
         if (!byStudent[m.student_id]) byStudent[m.student_id] = []
         byStudent[m.student_id].push(m)
       }
       setMarksByStudent(byStudent)
+      setReleasedIds(new Set((relRes.data ?? []).map((r) => r.student_id)))
       setLoading(false)
     }
 
@@ -270,13 +246,12 @@ export default function Reports() {
     return out
   }, [students, assignments])
 
-  // Marks that belong to each student's own subjects
   function marksFor(student) {
     const ids = new Set((subjectsFor[student.id] ?? []).map((x) => x.id))
     return (marksByStudent[student.id] ?? []).filter((m) => ids.has(m.subject_id))
   }
 
-  // Printing audit: every student must have a mark for every subject assigned to them
+  // Every student must have a mark for every subject assigned to them
   const audit = useMemo(() => {
     const perStudent = {}
     const missingBySubject = new Map()
@@ -312,6 +287,16 @@ export default function Reports() {
     }
   }, [students, subjectsFor, marksByStudent])
 
+  // Complete students who are not released yet
+  const readyToRelease = useMemo(
+    () =>
+      students.filter((s) => {
+        const info = audit.perStudent[s.id]
+        return info && info.subjects.length > 0 && info.missing.length === 0 && !releasedIds.has(s.id)
+      }),
+    [students, audit, releasedIds]
+  )
+
   const studentMeans = useMemo(() => {
     const out = {}
     for (const s of students) {
@@ -344,6 +329,42 @@ export default function Reports() {
   }, [students, subjectsFor, marksByStudent])
 
   const showReport = !!classId && !!termId && !!assessmentId && !loading && students.length > 0
+
+  function setReleased(studentId, value) {
+    setReleasedIds((prev) => {
+      const next = new Set(prev)
+      if (value) next.add(studentId)
+      else next.delete(studentId)
+      return next
+    })
+  }
+
+  // Releases every complete, unreleased student in one step
+  async function releaseAllReady() {
+    if (readyToRelease.length === 0 || releasing) return
+    setReleasing(true)
+    setPrintNotice('')
+
+    const rows = readyToRelease.map((s) => ({
+      student_id: s.id,
+      assessment_id: assessmentId,
+      school_id: schoolId,
+    }))
+
+    const { error: err } = await supabase.from('report_releases').insert(rows)
+    setReleasing(false)
+
+    if (err) {
+      setPrintNotice(`Could not release the reports: ${err.message}`)
+      return
+    }
+
+    setReleasedIds((prev) => {
+      const next = new Set(prev)
+      rows.forEach((r) => next.add(r.student_id))
+      return next
+    })
+  }
 
   async function handleGenerateComments() {
     setCommentsError('')
@@ -429,6 +450,17 @@ export default function Reports() {
               {commentsBusy ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
               {commentsBusy ? 'Generating…' : Object.keys(comments).length ? 'Regenerate AI comments' : 'Generate AI comments'}
             </button>
+            {readyToRelease.length > 0 && (
+              <button
+                type="button"
+                onClick={releaseAllReady}
+                disabled={releasing}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 999 }}
+              >
+                <Send size={16} />
+                {releasing ? 'Releasing…' : `Release all ready (${readyToRelease.length})`}
+              </button>
+            )}
             <button
               type="button"
               onClick={printAll}
@@ -552,7 +584,10 @@ export default function Reports() {
                   <p className="rp-banner-title">
                     Ready to print — {audit.total} {audit.total === 1 ? 'mark' : 'marks'} recorded for {students.length} {students.length === 1 ? 'student' : 'students'}
                   </p>
-                  <p className="rp-banner-sub">{selectedAssessment?.name}</p>
+                  <p className="rp-banner-sub">
+                    {selectedAssessment?.name}
+                    {readyToRelease.length === 0 && releasedIds.size > 0 ? ' · All reports released to students' : ''}
+                  </p>
                 </>
               ) : (
                 <>
@@ -700,7 +735,21 @@ export default function Reports() {
                   </div>
                 </div>
 
-                <div className="no-print" style={{ textAlign: 'right', marginTop: 12 }}>
+                <div className="no-print rp-foot">
+                  {complete ? (
+                    <ReportRelease
+                      schoolId={schoolId}
+                      studentId={s.id}
+                      assessmentId={assessmentId}
+                      released={releasedIds.has(s.id)}
+                      onChange={(value) => setReleased(s.id, value)}
+                    />
+                  ) : (
+                    <span className="rp-foot-hint">
+                      Release for printing becomes available once every mark is recorded.
+                    </span>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => printOne(s.id)}

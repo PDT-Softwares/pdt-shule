@@ -211,7 +211,7 @@ function makeCode(name) {
 }
 
 export default function Subjects() {
-  const { subjects, loading, error, addSubject, updateSubject, deleteSubject } = useSubjects()
+  const { subjects, loading, error, addSubject, updateSubject, deleteSubject } = useSubjects({ scope: 'all' })
   const { currentRole } = useSchool()
   const isAdmin = currentRole === 'admin'
 
