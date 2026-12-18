@@ -13,10 +13,15 @@ function requireOnline() {
   }
 }
 
-// scope 'assigned' (default): subjects shown in dropdowns across the system.
-//   - Admin: subjects assigned to at least one teacher in the school.
-//   - Teacher or class teacher: only their own assigned subjects.
+// scope 'assigned' (default): subjects that have a teacher assignment.
+//   - Admin: every assignment in the school, from all teachers.
+//   - Teacher or class teacher: only their own assignments.
 // scope 'all': every subject in the school. Use this only on the Subjects management page.
+//
+// Returns subjectsFor(classId, streamId): the subjects for one class (and stream).
+//   - No class chosen: returns [] so dropdowns stay empty until a class is picked.
+//   - Stream chosen: includes assignments for that stream, plus whole-class assignments.
+//   - No stream chosen: includes every assignment for the class.
 export function useSubjects({ scope = 'assigned' } = {}) {
   const { currentSchool, currentRole } = useSchool()
   const { user } = useAuth()
@@ -34,25 +39,34 @@ export function useSubjects({ scope = 'assigned' } = {}) {
         .eq('school_id', schoolId)
         .order('name', { ascending: true })
       if (error) throw error
-      return data ?? []
+      return { subjects: data ?? [], assignments: [] }
     }
 
     let query = supabase
       .from('teacher_subject_assignments')
-      .select('subject_id, subjects(id, name, code)')
+      .select('class_id, stream_id, subject_id, subjects(id, name, code)')
       .eq('school_id', schoolId)
     if (!isAdmin) query = query.eq('teacher_id', userId)
 
     const { data, error } = await query
     if (error) throw error
 
+    const assignments = (data ?? [])
+      .filter((r) => r.class_id && r.subject_id && r.subjects?.id)
+      .map((r) => ({
+        class_id: r.class_id,
+        stream_id: r.stream_id ?? null,
+        subject_id: r.subject_id,
+        subject: r.subjects,
+      }))
+
     const unique = new Map()
-    for (const row of data ?? []) {
-      if (row.subjects?.id && !unique.has(row.subjects.id)) {
-        unique.set(row.subjects.id, row.subjects)
-      }
+    for (const a of assignments) {
+      if (!unique.has(a.subject_id)) unique.set(a.subject_id, a.subject)
     }
-    return [...unique.values()].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+    const subjects = [...unique.values()].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+
+    return { subjects, assignments }
   }, [schoolId, userId, isAdmin, showAll])
 
   const key =
@@ -66,7 +80,19 @@ export function useSubjects({ scope = 'assigned' } = {}) {
     enabled: !!key,
   })
 
-  // Write functions always work on the full subject list
+  const assignments = data?.assignments ?? []
+
+  function subjectsFor(classId, streamId) {
+    if (!classId) return []
+    const map = new Map()
+    for (const a of assignments) {
+      if (a.class_id !== classId) continue
+      if (streamId && a.stream_id && a.stream_id !== streamId) continue
+      if (!map.has(a.subject_id)) map.set(a.subject_id, a.subject)
+    }
+    return [...map.values()].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+  }
+
   async function addSubject({ name, code }) {
     requireOnline()
     const { error: err } = await supabase
@@ -99,7 +125,9 @@ export function useSubjects({ scope = 'assigned' } = {}) {
   }
 
   return {
-    subjects: data ?? [],
+    subjects: data?.subjects ?? [],
+    assignments,
+    subjectsFor,
     loading,
     error,
     savedAt,

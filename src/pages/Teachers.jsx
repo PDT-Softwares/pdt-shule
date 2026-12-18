@@ -299,7 +299,7 @@ function Placements({ t, classes, streams }) {
 export default function Teachers() {
   const { currentSchool, currentRole } = useSchool()
   const { classes } = useClasses()
-  const { subjects } = useSubjects()
+  const { subjects } = useSubjects({ scope: 'all' })
 
   const [teachers, setTeachers] = useState([])
   const [streams, setStreams] = useState([])

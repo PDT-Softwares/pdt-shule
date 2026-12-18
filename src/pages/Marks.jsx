@@ -64,18 +64,11 @@ const css = `
 
 export default function Marks() {
   const { classes } = useClasses()
-  const { subjects } = useSubjects()
   const { terms } = useTerms()
   const { assessments } = useAssessments()
   const { currentSchool, currentRole, currentSchoolMembership } = useSchool()
   const marksHook = useMarks() ?? {}
-  const {
-    loading = false,
-    error = '',
-    loadMarks,
-    saveMarks,
-    resolveConflict,
-  } = marksHook
+  const { loading = false, error = '', loadMarks, saveMarks, resolveConflict } = marksHook
   const pendingCount = marksHook.pendingCount ?? 0
   const conflicts = Array.isArray(marksHook.conflicts) ? marksHook.conflicts : []
   const [searchParams] = useSearchParams()
@@ -86,7 +79,6 @@ export default function Marks() {
   const isTeacher = currentRole === 'teacher'
   const isClassTeacher = currentRole === 'classteacher'
 
-  // Opened from the Assessments page with a term and period already chosen
   const [classId, setClassId] = useState('')
   const [streamId, setStreamId] = useState('')
   const [subjectId, setSubjectId] = useState('')
@@ -101,7 +93,16 @@ export default function Marks() {
   const [conflictBusy, setConflictBusy] = useState('')
   const [teacherAssignments, setTeacherAssignments] = useState([])
 
-  // Subjects and classes this teacher is assigned to
+  // Subjects for the selected class and stream only
+  const { subjectsFor } = useSubjects()
+  const classSubjects = useMemo(
+    () => subjectsFor(classId, streamId),
+    // subjectsFor changes identity each render, so the selection is the real dependency
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [classId, streamId, subjectsFor]
+  )
+
+  // Classes this user can see (teachers: only their assigned classes)
   useEffect(() => {
     async function load() {
       if (!userId || !schoolId) return
@@ -124,15 +125,6 @@ export default function Marks() {
     return Object.values(unique)
   }, [isAdmin, classes, teacherAssignments])
 
-  const teacherSubjects = useMemo(() => {
-    if (isAdmin) return subjects ?? []
-    const unique = {}
-    for (const a of teacherAssignments) {
-      if (a.subjects?.id && !unique[a.subjects.id]) unique[a.subjects.id] = a.subjects
-    }
-    return Object.values(unique)
-  }, [isAdmin, subjects, teacherAssignments])
-
   // Class teacher is locked to their own class and stream
   useEffect(() => {
     if (isClassTeacher && currentSchoolMembership) {
@@ -140,6 +132,11 @@ export default function Marks() {
       setStreamId(currentSchoolMembership.stream_id || '')
     }
   }, [isClassTeacher, currentSchoolMembership])
+
+  // If the chosen subject is not taught in the newly chosen class, clear it
+  useEffect(() => {
+    if (subjectId && !classSubjects.some((s) => s.id === subjectId)) setSubjectId('')
+  }, [classSubjects, subjectId])
 
   // Streams for the chosen class
   useEffect(() => {
@@ -297,20 +294,12 @@ export default function Marks() {
                 </div>
               </div>
               <div className="mk-conflict-actions">
-                <button
-                  type="button"
-                  className="primary mk-btn"
-                  disabled={conflictBusy === c.key}
-                  onClick={() => handleConflict(c, 'mine')}
-                >
+                <button type="button" className="primary mk-btn" disabled={conflictBusy === c.key}
+                  onClick={() => handleConflict(c, 'mine')}>
                   Keep mine
                 </button>
-                <button
-                  type="button"
-                  className="mk-btn"
-                  disabled={conflictBusy === c.key}
-                  onClick={() => handleConflict(c, 'server')}
-                >
+                <button type="button" className="mk-btn" disabled={conflictBusy === c.key}
+                  onClick={() => handleConflict(c, 'server')}>
                   Use current
                 </button>
               </div>
@@ -323,15 +312,8 @@ export default function Marks() {
         {isAdmin || isTeacher ? (
           <div>
             <label htmlFor="mk-class" className="mk-caption">Class</label>
-            <select
-              id="mk-class"
-              className="mk-input"
-              value={classId}
-              onChange={(e) => {
-                setClassId(e.target.value)
-                setStreamId('')
-              }}
-            >
+            <select id="mk-class" className="mk-input" value={classId}
+              onChange={(e) => { setClassId(e.target.value); setStreamId('') }}>
               <option value="">Pick a class</option>
               {teacherClasses.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
@@ -341,12 +323,8 @@ export default function Marks() {
         ) : (
           <div>
             <label htmlFor="mk-class-ro" className="mk-caption">Class</label>
-            <input
-              id="mk-class-ro"
-              className="mk-input"
-              value={(classes ?? []).find((c) => c.id === currentSchoolMembership?.class_id)?.name || '—'}
-              disabled
-            />
+            <input id="mk-class-ro" className="mk-input" disabled
+              value={(classes ?? []).find((c) => c.id === currentSchoolMembership?.class_id)?.name || '—'} />
           </div>
         )}
 
@@ -364,25 +342,24 @@ export default function Marks() {
 
         <div>
           <label htmlFor="mk-subject" className="mk-caption">Subject</label>
-          <select id="mk-subject" className="mk-input" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-            <option value="">Pick a subject</option>
-            {teacherSubjects.map((s) => (
+          <select id="mk-subject" className="mk-input" value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)} disabled={!classId}>
+            <option value="">{classId ? 'Pick a subject' : 'Pick a class first'}</option>
+            {classSubjects.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </select>
+          {classId && classSubjects.length === 0 && (
+            <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
+              No subjects are assigned to this class yet.
+            </p>
+          )}
         </div>
 
         <div>
           <label htmlFor="mk-term" className="mk-caption">Term</label>
-          <select
-            id="mk-term"
-            className="mk-input"
-            value={termId}
-            onChange={(e) => {
-              setTermId(e.target.value)
-              setAssessmentId('')
-            }}
-          >
+          <select id="mk-term" className="mk-input" value={termId}
+            onChange={(e) => { setTermId(e.target.value); setAssessmentId('') }}>
             <option value="">Pick a term</option>
             {(terms ?? []).map((t) => (
               <option key={t.id} value={t.id}>
@@ -395,12 +372,8 @@ export default function Marks() {
         {termId && (
           <div>
             <label htmlFor="mk-assessment" className="mk-caption">Assessment period</label>
-            <select
-              id="mk-assessment"
-              className="mk-input"
-              value={assessmentId}
-              onChange={(e) => setAssessmentId(e.target.value)}
-            >
+            <select id="mk-assessment" className="mk-input" value={assessmentId}
+              onChange={(e) => setAssessmentId(e.target.value)}>
               <option value="">Pick a period</option>
               {currentAssessments.length === 0 ? (
                 <option value="" disabled>No periods for this term. Set them up on Assessments.</option>
@@ -478,16 +451,9 @@ export default function Marks() {
                       <td>{s.full_name}</td>
                       <td>{s.streams?.name ?? '—'}</td>
                       <td>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step="0.01"
-                          value={v}
-                          aria-label={`Score for ${s.full_name}`}
-                          className="mk-score"
-                          onChange={(e) => setValues({ ...values, [s.id]: e.target.value })}
-                        />
+                        <input type="number" min={0} max={100} step="0.01" value={v}
+                          aria-label={`Score for ${s.full_name}`} className="mk-score"
+                          onChange={(e) => setValues({ ...values, [s.id]: e.target.value })} />
                       </td>
                       <td>{l ? <span className="badge badge-muted mk-badge-level" style={{ color: l.color }}>{l.level}</span> : '—'}</td>
                       <td className="muted" style={{ fontSize: 12 }}>{l ? l.remark : '—'}</td>
@@ -512,17 +478,9 @@ export default function Marks() {
                       </div>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        step="0.01"
-                        value={v}
-                        aria-label={`Score for ${s.full_name}`}
-                        placeholder="Score"
-                        className="mk-score"
-                        onChange={(e) => setValues({ ...values, [s.id]: e.target.value })}
-                      />
+                      <input type="number" min={0} max={100} step="0.01" value={v}
+                        aria-label={`Score for ${s.full_name}`} placeholder="Score" className="mk-score"
+                        onChange={(e) => setValues({ ...values, [s.id]: e.target.value })} />
                       {l && <span className="badge badge-muted mk-badge-level" style={{ color: l.color }}>{l.level} · {l.remark}</span>}
                     </div>
                   </div>
@@ -532,13 +490,8 @@ export default function Marks() {
           </div>
 
           <div className="mk-save-row">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={busy}
-              className="primary"
-              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-            >
+            <button type="button" onClick={handleSave} disabled={busy} className="primary"
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Save size={16} aria-hidden="true" /> {busy ? 'Saving…' : 'Save marks'}
             </button>
             {saveMsg && <span className="muted">{saveMsg}</span>}
