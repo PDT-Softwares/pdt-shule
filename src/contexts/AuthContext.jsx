@@ -3,34 +3,47 @@ import { supabase } from '../lib/supabase'
 import { clearOfflineCache } from '../lib/offlineCache'
 
 const AuthContext = createContext(null)
+const STORAGE_KEY = 'pdt-shule-auth'
+
+// Reads the session saved in the browser, without any network call
+function readSavedSession() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const saved = JSON.parse(raw)
+    return saved?.user ? saved : null
+  } catch {
+    return null
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null)
+  const [session, setSession] = useState(() => readSavedSession())
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let active = true
 
-    // Read the saved session. A failed or slow check must NOT sign the user out,
-    // so we only keep what Supabase returns and never clear it on error.
+    // Ask Supabase to confirm the session. If it can't (offline, slow, or an error),
+    // keep the saved session so the user stays signed in and sees their cached data.
     supabase.auth
       .getSession()
       .then(({ data, error }) => {
         if (!active) return
         if (error) {
-          console.warn('Session check failed, keeping saved session:', error.message)
+          console.warn('Session check failed, using saved session:', error.message)
           return
         }
         if (data?.session) setSession(data.session)
       })
       .catch((err) => {
-        console.warn('Session check failed, keeping saved session:', err)
+        console.warn('Session check failed, using saved session:', err)
       })
       .finally(() => {
         if (active) setLoading(false)
       })
 
-    // Only an explicit sign-out or a truly expired session clears the user
+    // Only a real sign-out clears the user
     const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (!active) return
       if (event === 'SIGNED_OUT') {
@@ -46,7 +59,6 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  // Clears saved school data first, then signs out
   const signOut = useCallback(async () => {
     await clearOfflineCache()
     const { error } = await supabase.auth.signOut()

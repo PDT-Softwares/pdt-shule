@@ -1,7 +1,7 @@
 ﻿import { Link } from 'react-router-dom'
 import {
   Users, UserCog, GraduationCap, ClipboardList, ArrowRight, Megaphone,
-  Calendar, FileText, UserCheck, Home, BarChart3, Settings, AlertTriangle, Clock, CheckCircle2,
+  Calendar, FileText, UserCheck, AlertTriangle, Clock, CheckCircle2, MapPin,
 } from 'lucide-react'
 import { useDashboardStats } from '../hooks/useDashboardStats'
 import { useSchool } from '../contexts/SchoolContext'
@@ -18,111 +18,162 @@ const ROLE_LABELS = {
 const TONES = {
   danger: { color: 'var(--danger)', bg: 'var(--danger-soft)', badge: 'badge-danger' },
   warning: { color: 'var(--warning)', bg: 'var(--warning-soft)', badge: 'badge-warning' },
-  success: { color: 'var(--success)', bg: 'var(--surface-2)', badge: 'badge-success' },
-  primary: { color: 'var(--primary)', bg: 'var(--surface-2)', badge: 'badge-primary' },
-  muted: { color: 'var(--text-muted)', bg: 'var(--surface-2)', badge: 'badge-muted' },
+  success: { color: 'var(--success)', bg: 'var(--surface)', badge: 'badge-success' },
+  primary: { color: 'var(--primary-hover)', bg: 'var(--surface)', badge: 'badge-primary' },
+  muted: { color: 'var(--text-muted)', bg: 'var(--surface)', badge: 'badge-muted' },
 }
 
-const skeletonCss = `
-  .dsk-block {
-    position: relative;
-    overflow: hidden;
-    background: var(--surface-2);
-    border-radius: 6px;
-    flex-shrink: 0;
-  }
-  .dsk-block::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.07) 50%, transparent 100%);
-    animation: dsk-shimmer 1.6s ease-in-out infinite;
-  }
-  @keyframes dsk-shimmer {
-    100% { transform: translateX(100%); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dsk-block::after { animation: none; }
-  }
-`
+const css = `
+  .db-wrap { padding: 4px 0 110px; }
 
-const alertCss = `
-  .ta-card { padding: 18px 20px; margin-bottom: 24px; }
-  .ta-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .ta-title { margin: 0; font-size: 15px; font-weight: 700; }
-  .ta-sub { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
-  .ta-group {
-    margin-top: 14px; border: 1px solid var(--border);
-    border-radius: 10px; overflow: hidden;
+  .db-hero {
+    position: relative; overflow: hidden;
+    border-radius: 22px; padding: 26px 28px; margin-bottom: 16px;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--lime) 100%);
+    color: #0f172a; box-shadow: var(--shadow);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+    animation: db-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
+  .db-hero::after {
+    content: ""; position: absolute; right: -50px; top: -60px; width: 220px; height: 220px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.22); pointer-events: none;
+  }
+  .db-hero-body { position: relative; z-index: 1; min-width: 0; }
+  .db-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+  .db-greet { margin: 4px 0 6px; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+  .db-date { margin: 0; font-size: 13px; font-weight: 600; opacity: 0.85; }
+  .db-role {
+    position: relative; z-index: 1; align-self: flex-start;
+    font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55); white-space: nowrap;
+  }
+
+  .db-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; box-shadow: var(--shadow-sm); padding: 20px;
+    margin-bottom: 16px; min-width: 0;
+    animation: db-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .db-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .db-title { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .db-sub { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .db-muted { color: var(--text-muted); }
+
+  .db-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; }
+  .db-fact {
+    display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0;
+  }
+  .db-fact:last-child { border-right: none; }
+  .db-fact-label {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted);
+  }
+  .db-fact-value { font-size: 16px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; line-height: 1.35; }
+  .db-fact-value.is-empty { color: var(--text-muted); font-weight: 500; }
+
+  .db-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .db-stat {
+    display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+    text-decoration: none; color: inherit; transition: transform 0.2s ease, box-shadow 0.2s ease;
+    animation: db-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .db-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); text-decoration: none; }
+  .db-stat-top { display: flex; justify-content: space-between; align-items: center; }
+  .db-stat-icon {
+    width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    background: var(--primary-soft); color: var(--primary-hover);
+  }
+  .db-stat-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; color: var(--text); }
+  .db-stat-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 4px; }
+
+  .db-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .db-list { display: flex; flex-direction: column; gap: 8px; }
+  .db-link {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .db-link:hover { border-color: var(--primary); transform: translateX(2px); text-decoration: none; }
+  .db-link-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .db-link-icon { color: var(--primary-hover); flex-shrink: 0; }
+  .db-news { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+  .db-news-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; color: var(--text); }
+
+  .db-deadlines { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .db-deadline { padding: 16px; border-radius: 16px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); min-width: 0; }
+  .db-deadline-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .db-deadline-name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; color: var(--text); }
+  .db-deadline-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+  .db-deadline-note { font-size: 12px; line-height: 1.5; color: var(--text); }
+
+  .db-alert { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .db-alert-body { flex: 1; min-width: 200px; }
+
+  .ta-group { margin-top: 14px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .ta-group-head {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 8px; flex-wrap: wrap; padding: 10px 12px;
-    background: var(--surface-2); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border);
   }
-  .ta-group-name { font-weight: 700; font-size: 14px; }
+  .ta-group-name { font-weight: 700; font-size: 14px; color: var(--text); }
   .ta-group-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-  .ta-row {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px; align-items: center; padding: 12px;
-  }
+  .ta-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; }
   .ta-row + .ta-row { border-top: 1px solid var(--border); }
-  .ta-subject { font-weight: 600; font-size: 14px; }
+  .ta-subject { font-weight: 600; font-size: 14px; color: var(--text); }
   .ta-where { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-  .ta-bar {
-    height: 5px; border-radius: 999px; overflow: hidden; margin-top: 8px;
-    background: var(--surface-2); border: 1px solid var(--border);
-  }
-  .ta-bar > span { display: block; height: 100%; background: var(--warning); }
-  .ta-missing { font-size: 13px; font-weight: 700; white-space: nowrap; text-align: right; }
+  .ta-bar { height: 5px; border-radius: 999px; overflow: hidden; margin-top: 8px; background: var(--surface-2); }
+  .ta-bar > span { display: block; height: 100%; background: var(--warning); border-radius: 999px; }
+  .ta-missing { font-size: 13px; font-weight: 700; white-space: nowrap; text-align: right; color: var(--danger); }
   .ta-missing small { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); margin-top: 2px; }
+
+  .mp-bar { height: 8px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+  .mp-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--primary); transition: width 0.4s ease; }
+  .mp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 16px 0; }
+  .mp-tile { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+  .mp-tile-label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+  .mp-tile-value { font-size: 20px; font-weight: 800; margin-top: 2px; color: var(--text); }
+  .mp-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .mp-row { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+  .mp-row-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .mp-meta { font-size: 12px; color: var(--text-muted); margin: 6px 0; }
+
+  .db-skel { position: relative; overflow: hidden; background: var(--surface-2); border-radius: 8px; flex-shrink: 0; }
+  .db-skel::after {
+    content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.07) 50%, transparent 100%);
+    animation: db-shimmer 1.6s ease-in-out infinite;
+  }
+  @keyframes db-shimmer { 100% { transform: translateX(100%); } }
+  @keyframes db-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  @media (max-width: 900px) {
+    .db-two { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 640px) {
+    .db-hero { padding: 20px; border-radius: 18px; }
+    .db-greet { font-size: 22px; }
+    .db-card { padding: 16px; border-radius: 16px; }
+    .db-facts { grid-template-columns: 1fr 1fr; }
+    .db-fact { padding: 12px; }
+    .db-fact:nth-child(2n) { border-right: none; }
+    .db-fact:nth-last-child(-n+2) { border-bottom: none; }
+    .db-fact-value { font-size: 14px; }
+    .db-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .db-stat { padding: 14px; }
+    .db-stat-value { font-size: 22px; }
+    .db-deadlines { grid-template-columns: 1fr; }
     .ta-row { grid-template-columns: 1fr; }
     .ta-missing { text-align: left; white-space: normal; }
+    .mp-tiles { grid-template-columns: 1fr 1fr; }
   }
-`
 
-const progressCss = `
-  .mp-card { padding: 20px; margin-bottom: 28px; }
-  .mp-title {
-    margin: 0; font-size: 16px; font-weight: 700;
-    display: flex; align-items: center; gap: 8px;
+  @media (prefers-reduced-motion: reduce) {
+    .db-hero, .db-card, .db-stat { animation: none; }
+    .db-skel::after { animation: none; }
   }
-  .mp-sub { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
-  .mp-headline { margin: 16px 0 14px; font-size: 18px; font-weight: 800; }
-  .mp-tiles {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px; margin-bottom: 16px;
-  }
-  .mp-tile {
-    padding: 12px 14px; border-radius: 10px;
-    background: var(--surface-2); border: 1px solid var(--border);
-  }
-  .mp-tile-label {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
-    text-transform: uppercase; color: var(--text-muted);
-  }
-  .mp-tile-value { font-size: 20px; font-weight: 800; margin-top: 2px; }
-  .mp-bar {
-    height: 8px; border-radius: 999px; overflow: hidden;
-    background: var(--surface-2); border: 1px solid var(--border);
-  }
-  .mp-bar > span {
-    display: block; height: 100%; border-radius: 999px;
-    background: var(--primary); transition: width 0.4s ease;
-  }
-  .mp-list { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
-  .mp-row {
-    padding: 14px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--surface);
-  }
-  .mp-row-top {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 10px; margin-bottom: 4px;
-  }
-  .mp-meta { font-size: 12px; color: var(--text-muted); margin: 6px 0; }
-  .mp-empty { margin: 0; font-size: 14px; color: var(--text-muted); }
 `
 
 function formatDate(value) {
@@ -142,7 +193,6 @@ function getGreeting() {
   return 'Good evening'
 }
 
-// A date with no time means the end of that day
 function parseDeadline(value) {
   if (!value) return null
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T23:59:59`)
@@ -174,13 +224,11 @@ function getAssessmentStatus(a, isTeacher) {
   if (pending === null || pending === undefined) {
     return { label: 'Status unavailable', tone: 'muted', note: 'We could not check mark entries. Refresh to try again.' }
   }
-
   if (totalExpected === 0) {
     return isTeacher
       ? { label: 'No subjects assigned', tone: 'muted', note: 'Ask the administrator to assign your subjects.' }
       : { label: 'Nothing to mark', tone: 'muted', note: 'No students or subjects are linked to this assessment yet.' }
   }
-
   if (pending === 0) {
     return {
       label: 'Complete',
@@ -197,7 +245,6 @@ function getAssessmentStatus(a, isTeacher) {
   if (state === 'none') {
     return { label: 'Marks pending', tone: 'primary', note: `${remaining}. No deadline set.` }
   }
-
   if (state === 'overdue') {
     const late = Math.max(1, Math.ceil((parseDeadline(a.deadline) - new Date()) / -DAY_MS))
     return {
@@ -206,12 +253,10 @@ function getAssessmentStatus(a, isTeacher) {
       note: `${remaining}, overdue by ${plural(late, 'day')}.${isTeacher ? ' Record them now.' : ''}`,
     }
   }
-
   if (state === 'soon') {
     const left = Math.max(1, Math.ceil((parseDeadline(a.deadline) - new Date()) / DAY_MS))
     return { label: 'Due soon', tone: 'warning', note: `${remaining}. Due in ${plural(left, 'day')}.` }
   }
-
   return {
     label: 'Marks pending',
     tone: 'primary',
@@ -227,77 +272,6 @@ function adminAssessmentState(a) {
   return { label: 'Pending', badge: 'badge-primary' }
 }
 
-function SectionHeader({ icon: Icon, title, subtitle }) {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-        {Icon && <Icon size={18} style={{ color: 'var(--text-muted)' }} />}
-        {title}
-      </h2>
-      {subtitle && <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{subtitle}</p>}
-    </div>
-  )
-}
-
-function StatCard({ icon: Icon, label, value, to }) {
-  const content = (
-    <div
-      className="ui-card"
-      style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, height: '100%', boxSizing: 'border-box' }}
-    >
-      <div
-        style={{
-          width: 42,
-          height: 42,
-          borderRadius: 10,
-          background: 'var(--surface-2)',
-          color: 'var(--primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <Icon size={20} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>{label}</div>
-        <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, marginTop: 2 }}>{value}</div>
-      </div>
-      {to && <ArrowRight size={16} style={{ marginLeft: 'auto', color: 'var(--text-muted)', flexShrink: 0 }} />}
-    </div>
-  )
-
-  return to
-    ? <Link to={to} style={{ textDecoration: 'none', color: 'inherit', display: 'block', height: '100%' }}>{content}</Link>
-    : content
-}
-
-function QuickAction({ icon: Icon, label, to }) {
-  return (
-    <Link to={to} style={{ textDecoration: 'none', color: 'inherit' }}>
-      <div
-        className="ui-card"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Icon size={18} style={{ color: 'var(--primary)' }} />
-          <span style={{ fontSize: 14, fontWeight: 500 }}>{label}</span>
-        </div>
-        <ArrowRight size={16} style={{ color: 'var(--text-muted)' }} />
-      </div>
-    </Link>
-  )
-}
-
-function EmptyState({ message }) {
-  return (
-    <div className="ui-card" style={{ padding: 20 }}>
-      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{message}</p>
-    </div>
-  )
-}
-
 function Bar({ pct, color }) {
   return (
     <div className="mp-bar">
@@ -306,82 +280,86 @@ function Bar({ pct, color }) {
   )
 }
 
-function Skel({ w = '100%', h = 14, r = 6, style }) {
-  return <div className="dsk-block" style={{ width: w, height: h, borderRadius: r, ...style }} />
+function Fact({ icon: Icon, label, value }) {
+  const empty = !value || value === '—'
+  return (
+    <div className="db-fact">
+      <div className="db-fact-label">
+        {Icon && <Icon size={13} aria-hidden="true" />}
+        {label}
+      </div>
+      <div className={`db-fact-value ${empty ? 'is-empty' : ''}`}>{empty ? 'Not set' : value}</div>
+    </div>
+  )
 }
 
-// Shown only while the first load is in progress. Its shape matches the real page.
+function StatCard({ icon: Icon, label, value, to }) {
+  return (
+    <Link to={to} className="db-stat">
+      <div className="db-stat-top">
+        <span className="db-stat-icon"><Icon size={18} aria-hidden="true" /></span>
+        <ArrowRight size={15} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+      </div>
+      <div>
+        <div className="db-stat-value">{value}</div>
+        <div className="db-stat-label">{label}</div>
+      </div>
+    </Link>
+  )
+}
+
+function QuickLink({ icon: Icon, label, to }) {
+  return (
+    <Link to={to} className="db-link">
+      <span className="db-link-left">
+        <Icon size={18} className="db-link-icon" aria-hidden="true" />
+        <span>{label}</span>
+      </span>
+      <ArrowRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
+    </Link>
+  )
+}
+
+function EmptyCard({ message }) {
+  return (
+    <div className="db-card" style={{ marginBottom: 0 }}>
+      <p className="db-sub" style={{ margin: 0 }}>{message}</p>
+    </div>
+  )
+}
+
+function Skel({ w = '100%', h = 14, r = 8, style }) {
+  return <div className="db-skel" style={{ width: w, height: h, borderRadius: r, ...style }} />
+}
+
 function DashboardSkeleton({ statCount }) {
   return (
     <div role="status" aria-busy="true" aria-label="Loading dashboard">
-      <style>{skeletonCss}</style>
-
-      <div style={{ marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <Skel w={200} h={24} />
-        <Skel w={300} h={14} />
+      <style>{css}</style>
+      <div className="db-card" style={{ padding: 26, marginBottom: 16 }}>
+        <Skel w={120} h={12} />
+        <Skel w={280} h={28} style={{ marginTop: 12 }} />
+        <Skel w={200} h={14} style={{ marginTop: 10 }} />
       </div>
-
-      <div className="ui-card" style={{ padding: 18, marginBottom: 24 }}>
-        <Skel w="35%" h={16} />
-        <Skel w="60%" h={12} style={{ marginTop: 10 }} />
-        <Skel w="85%" h={12} style={{ marginTop: 8 }} />
-      </div>
-
-      <div className="ui-card" style={{ marginBottom: 28, display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <Skel w={110} h={11} />
-          <Skel w={180} h={20} />
-          <Skel w={130} h={13} />
+      <div className="db-card">
+        <Skel w={160} h={16} />
+        <div className="db-facts" style={{ marginTop: 14 }}>
+          {[0, 1, 2, 3].map((i) => <div key={i} className="db-fact"><Skel w="50%" h={11} /><Skel w="80%" h={16} /></div>)}
         </div>
-        <Skel w={200} h={14} />
       </div>
-
-      <div className="dash-grid" style={{ marginBottom: 28 }}>
+      <div className="db-stats">
         {Array.from({ length: statCount }).map((_, i) => (
-          <div key={i} className="dash-col-4">
-            <div className="ui-card" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, height: '100%', boxSizing: 'border-box' }}>
-              <Skel w={42} h={42} r={10} />
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Skel w="55%" h={12} />
-                <Skel w="35%" h={22} />
-              </div>
-            </div>
+          <div key={i} className="db-stat">
+            <Skel w={38} h={38} r={12} />
+            <Skel w="45%" h={24} />
+            <Skel w="65%" h={12} />
           </div>
         ))}
       </div>
-
-      <div className="ui-card" style={{ padding: 20, marginBottom: 28 }}>
-        <Skel w={220} h={16} />
-        <Skel w={320} h={12} style={{ marginTop: 8 }} />
-        <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <Skel w="100%" h={44} r={10} />
-          <Skel w="100%" h={44} r={10} />
-          <Skel w="100%" h={44} r={10} />
-        </div>
-      </div>
-
-      <div className="dash-grid">
-        <div className="dash-col-6">
-          <Skel w={120} h={16} style={{ marginBottom: 14 }} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="ui-card" style={{ padding: '14px 18px' }}>
-                <Skel w="60%" h={14} />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="dash-col-6">
-          <Skel w={160} h={16} style={{ marginBottom: 14 }} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[0, 1].map((i) => (
-              <div key={i} className="ui-card" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Skel w="70%" h={14} />
-                <Skel w="25%" h={11} />
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="db-card">
+        <Skel w={200} h={16} />
+        <Skel w="100%" h={44} r={12} style={{ marginTop: 14 }} />
+        <Skel w="100%" h={44} r={12} style={{ marginTop: 10 }} />
       </div>
     </div>
   )
@@ -390,31 +368,21 @@ function DashboardSkeleton({ statCount }) {
 function TeacherAlert({ rows, error }) {
   if (error) {
     return (
-      <div className="ui-card" style={{ borderLeft: '4px solid var(--danger)', marginBottom: 24 }}>
+      <div className="db-card" style={{ borderLeft: '4px solid var(--danger)' }}>
         <p className="error-text" style={{ margin: 0 }}>{error}</p>
       </div>
     )
   }
-
   if (rows.length === 0) {
     return (
-      <div className="ui-card" style={{ marginBottom: 24 }}>
-        <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-          No subjects are assigned to you for the current term yet. Ask the administrator to assign them.
-        </p>
-      </div>
+      <EmptyCard message="No subjects are assigned to you for the current term yet. Ask the administrator to assign them." />
     )
   }
 
   const withStudents = rows.filter((r) => r.expected > 0)
-
   if (withStudents.length === 0) {
     return (
-      <div className="ui-card" style={{ marginBottom: 24 }}>
-        <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-          Your subjects have no students in their class or stream yet, so there are no marks to record.
-        </p>
-      </div>
+      <EmptyCard message="Your subjects have no students in their class or stream yet, so there are no marks to record." />
     )
   }
 
@@ -423,13 +391,11 @@ function TeacherAlert({ rows, error }) {
 
   if (totalMissing === 0) {
     return (
-      <div className="ui-card" style={{ borderLeft: '4px solid var(--success)', marginBottom: 24 }}>
-        <div className="ta-head">
-          <CheckCircle2 size={24} style={{ color: 'var(--success)', flexShrink: 0 }} />
-          <div>
-            <p className="ta-title">All your marks are recorded</p>
-            <p className="ta-sub">Nothing is outstanding for the current term.</p>
-          </div>
+      <div className="db-card db-alert" style={{ borderLeft: '4px solid var(--success)' }}>
+        <CheckCircle2 size={26} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
+        <div className="db-alert-body">
+          <p className="db-title" style={{ marginBottom: 2 }}>All your marks are recorded</p>
+          <p className="db-sub" style={{ margin: 0 }}>Nothing is outstanding for the current term.</p>
         </div>
       </div>
     )
@@ -438,51 +404,35 @@ function TeacherAlert({ rows, error }) {
   const groupMap = new Map()
   for (const r of outstanding) {
     if (!groupMap.has(r.assessment_id)) {
-      groupMap.set(r.assessment_id, {
-        id: r.assessment_id,
-        name: r.assessment_name,
-        deadline: r.deadline,
-        items: [],
-      })
+      groupMap.set(r.assessment_id, { id: r.assessment_id, name: r.assessment_name, deadline: r.deadline, items: [] })
     }
     groupMap.get(r.assessment_id).items.push(r)
   }
   const groups = [...groupMap.values()]
     .sort((a, b) => deadlineSort(a.deadline, b.deadline))
-    .map((g) => ({
-      ...g,
-      items: g.items.sort((a, b) => a.subject_name.localeCompare(b.subject_name)),
-    }))
+    .map((g) => ({ ...g, items: g.items.sort((a, b) => a.subject_name.localeCompare(b.subject_name)) }))
 
-  const subjectCount = new Set(
-    outstanding.map((r) => `${r.subject_id}|${r.class_id}|${r.stream_id ?? ''}`)
-  ).size
+  const subjectCount = new Set(outstanding.map((r) => `${r.subject_id}|${r.class_id}|${r.stream_id ?? ''}`)).size
   const anyOverdue = groups.some((g) => deadlineState(g.deadline) === 'overdue')
+  const accent = anyOverdue ? 'var(--danger)' : 'var(--warning)'
 
   return (
-    <div
-      className="ui-card ta-card"
-      style={{ borderLeft: `4px solid ${anyOverdue ? 'var(--danger)' : 'var(--warning)'}` }}
-    >
-      <style>{alertCss}</style>
-
-      <div className="ta-head">
-        <AlertTriangle size={24} style={{ color: anyOverdue ? 'var(--danger)' : 'var(--warning)', flexShrink: 0 }} />
-        <div>
-          <p className="ta-title">
+    <div className="db-card" style={{ borderLeft: `4px solid ${accent}` }}>
+      <div className="db-alert">
+        <AlertTriangle size={26} style={{ color: accent, flexShrink: 0 }} aria-hidden="true" />
+        <div className="db-alert-body">
+          <p className="db-title" style={{ marginBottom: 2 }}>
             {plural(totalMissing, 'mark')} still missing across {plural(subjectCount, 'subject')}
           </p>
-          <p className="ta-sub">Here is what is missing, by assessment.</p>
+          <p className="db-sub" style={{ margin: 0 }}>Here is what is missing, by assessment.</p>
         </div>
       </div>
 
       {groups.map((g) => {
         const state = deadlineState(g.deadline)
         const badge =
-          state === 'overdue'
-            ? { label: 'Overdue', cls: 'badge-danger' }
-            : state === 'soon'
-              ? { label: 'Due soon', cls: 'badge-warning' }
+          state === 'overdue' ? { label: 'Overdue', cls: 'badge-danger' }
+            : state === 'soon' ? { label: 'Due soon', cls: 'badge-warning' }
               : { label: 'Pending', cls: 'badge-primary' }
 
         return (
@@ -490,9 +440,7 @@ function TeacherAlert({ rows, error }) {
             <div className="ta-group-head">
               <div>
                 <div className="ta-group-name">{g.name}</div>
-                <div className="ta-group-meta">
-                  {g.deadline ? `Deadline ${formatDate(g.deadline)}` : 'No deadline set'}
-                </div>
+                <div className="ta-group-meta">{g.deadline ? `Deadline ${formatDate(g.deadline)}` : 'No deadline set'}</div>
               </div>
               <span className={`badge ${badge.cls}`}>{badge.label}</span>
             </div>
@@ -503,14 +451,10 @@ function TeacherAlert({ rows, error }) {
                 <div key={`${r.subject_id}|${r.class_id}|${r.stream_id ?? ''}`} className="ta-row">
                   <div style={{ minWidth: 0 }}>
                     <div className="ta-subject">{r.subject_name}</div>
-                    <div className="ta-where">
-                      {[r.class_name, r.stream_name].filter(Boolean).join(' · ')}
-                    </div>
-                    <div className="ta-bar">
-                      <span style={{ width: `${pct}%` }} />
-                    </div>
+                    <div className="ta-where">{[r.class_name, r.stream_name].filter(Boolean).join(' · ')}</div>
+                    <div className="ta-bar"><span style={{ width: `${pct}%` }} /></div>
                   </div>
-                  <div className="ta-missing" style={{ color: 'var(--danger)' }}>
+                  <div className="ta-missing">
                     {formatCount(r.pending)} missing
                     <small>{r.recorded} of {r.expected} entered</small>
                   </div>
@@ -526,27 +470,24 @@ function TeacherAlert({ rows, error }) {
 
 function MarksProgress({ progress, error }) {
   return (
-    <section className="ui-card mp-card">
-      <style>{progressCss}</style>
+    <section className="db-card">
+      <div className="db-card-head" style={{ marginBottom: 6 }}>
+        <div>
+          <h2 className="db-title"><ClipboardList size={18} className="db-muted" aria-hidden="true" /> Marks entry progress</h2>
+          <p className="db-sub">Marks still to be entered for the current term.</p>
+        </div>
+      </div>
 
-      <h2 className="mp-title">
-        <ClipboardList size={18} style={{ color: 'var(--text-muted)' }} />
-        Marks entry progress
-      </h2>
-      <p className="mp-sub">Marks still to be entered for the current term.</p>
-
-      {error && <p className="error-text" style={{ margin: '14px 0 0' }}>{error}</p>}
+      {error && <p className="error-text" style={{ margin: '12px 0 0' }}>{error}</p>}
 
       {!error && progress && progress.subjectCount === 0 && (
-        <p className="mp-empty" style={{ marginTop: 14 }}>
+        <p className="db-sub" style={{ marginTop: 12 }}>
           No subjects are assigned to teachers yet. Assign subjects on the Teachers page and the progress will appear here.
         </p>
       )}
 
       {!error && progress && progress.subjectCount > 0 && progress.assessments.length === 0 && (
-        <p className="mp-empty" style={{ marginTop: 14 }}>
-          No assessments are set up for this term yet.
-        </p>
+        <p className="db-sub" style={{ marginTop: 12 }}>No assessments are set up for this term yet.</p>
       )}
 
       {!error && progress && progress.subjectCount > 0 && progress.assessments.length > 0 && (() => {
@@ -557,25 +498,14 @@ function MarksProgress({ progress, error }) {
 
         return (
           <>
-            <div className="mp-headline" style={{ color: totalPending > 0 ? 'var(--warning)' : 'var(--success)' }}>
-              {totalPending > 0
-                ? `${formatCount(totalPending)} marks still to be entered`
-                : 'All marks are entered'}
+            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 14, color: totalPending > 0 ? 'var(--warning)' : 'var(--success)' }}>
+              {totalPending > 0 ? `${formatCount(totalPending)} marks still to be entered` : 'All marks are entered'}
             </div>
 
             <div className="mp-tiles">
-              <div className="mp-tile">
-                <div className="mp-tile-label">Subjects assigned</div>
-                <div className="mp-tile-value">{formatCount(subjectCount)}</div>
-              </div>
-              <div className="mp-tile">
-                <div className="mp-tile-label">Marks needed</div>
-                <div className="mp-tile-value">{formatCount(totalNeeded)}</div>
-              </div>
-              <div className="mp-tile">
-                <div className="mp-tile-label">Entered</div>
-                <div className="mp-tile-value">{formatCount(entered)}</div>
-              </div>
+              <div className="mp-tile"><div className="mp-tile-label">Subjects assigned</div><div className="mp-tile-value">{formatCount(subjectCount)}</div></div>
+              <div className="mp-tile"><div className="mp-tile-label">Marks needed</div><div className="mp-tile-value">{formatCount(totalNeeded)}</div></div>
+              <div className="mp-tile"><div className="mp-tile-label">Entered</div><div className="mp-tile-value">{formatCount(entered)}</div></div>
               <div className="mp-tile">
                 <div className="mp-tile-label">Still to enter</div>
                 <div className="mp-tile-value" style={{ color: totalPending > 0 ? 'var(--danger)' : 'var(--success)' }}>
@@ -596,9 +526,7 @@ function MarksProgress({ progress, error }) {
                       <strong style={{ fontSize: 14 }}>{a.name}</strong>
                       <span className={`badge ${state.badge}`}>{state.label}</span>
                     </div>
-                    <div className="mp-meta">
-                      {a.deadline ? `Deadline ${formatDate(a.deadline)}` : 'No deadline set'}
-                    </div>
+                    <div className="mp-meta">{a.deadline ? `Deadline ${formatDate(a.deadline)}` : 'No deadline set'}</div>
                     <Bar pct={aPct} color={a.pending === 0 ? 'var(--success)' : 'var(--warning)'} />
                     <div className="mp-meta" style={{ marginBottom: 0 }}>
                       {formatCount(a.recorded)} of {formatCount(a.expected)} entered ·{' '}
@@ -617,30 +545,22 @@ function MarksProgress({ progress, error }) {
   )
 }
 
-function AssessmentCard({ a, status }) {
+function DeadlineCard({ a, isTeacher }) {
+  const status = getAssessmentStatus(a, isTeacher)
   const tone = TONES[status.tone]
-  const showRecorded = a.recorded !== null && a.recorded !== undefined
-  const showExpected = a.totalExpected !== null && a.totalExpected !== undefined
+  const recorded = a.recorded ?? null
+  const expected = a.totalExpected ?? null
 
   return (
-    <div className="ui-card" style={{ padding: 16, background: tone.bg, borderLeft: `4px solid ${tone.color}` }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-        <strong style={{ fontSize: 15 }}>{a.name}</strong>
-        <span className={`badge ${tone.badge}`} style={{ fontSize: 10, whiteSpace: 'nowrap' }}>
-          {status.label}
-        </span>
+    <div className="db-deadline" style={{ background: tone.bg, borderLeft: `4px solid ${tone.color}` }}>
+      <div className="db-deadline-top">
+        <span className="db-deadline-name">{a.name}</span>
+        <span className={`badge ${tone.badge}`} style={{ whiteSpace: 'nowrap' }}>{status.label}</span>
       </div>
-
-      <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-        Deadline: {formatDate(a.deadline)}
+      <div className="db-deadline-meta">
+        Deadline {formatDate(a.deadline)} · Recorded {recorded ?? '—'}{expected !== null ? ` of ${expected}` : ''}
       </div>
-
-      <div style={{ fontSize: 13 }}>
-        Recorded <strong>{showRecorded ? a.recorded : '—'}</strong>
-        {showExpected && <> of <strong>{a.totalExpected}</strong></>}
-      </div>
-
-      <div style={{ marginTop: 10, fontSize: 12, lineHeight: 1.5 }}>{status.note}</div>
+      <div className="db-deadline-note">{status.note}</div>
     </div>
   )
 }
@@ -650,24 +570,18 @@ export default function Dashboard() {
   const { currentSchool, currentRole } = useSchool()
 
   const today = new Date().toLocaleDateString('en-KE', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   })
   const isAdmin = currentRole === 'admin'
   const isClassTeacher = currentRole === 'classteacher'
   const isTeacher = currentRole === 'teacher'
   const roleLabel = ROLE_LABELS[currentRole] ?? 'Staff'
-
+  const schoolName = currentSchool?.school?.name ?? 'Your school'
   const skeletonStatCount = isAdmin ? 5 : isClassTeacher ? 3 : 2
 
-  // Skeleton until the first data or an error arrives. Later refreshes keep the content visible.
-  const showSkeleton = !stats && !error
-
-  if (showSkeleton) {
+  if (!stats && !error) {
     return (
-      <div className="dash-wrap" style={{ paddingBottom: 90 }}>
+      <div className="db-wrap">
         <DashboardSkeleton statCount={skeletonStatCount} />
         <PageFooter />
       </div>
@@ -675,67 +589,67 @@ export default function Dashboard() {
   }
 
   const deadlines = stats?.assessmentDeadlines ?? []
-  const statuses = deadlines.map((a) => ({ a, status: getAssessmentStatus(a, isTeacher) }))
-
-  const totalPending = deadlines.reduce((sum, a) => sum + (a.pending ?? 0), 0)
-  const overdueCount = statuses.filter((s) => s.status.label === 'Overdue').length
-  const dueSoonCount = statuses.filter((s) => s.status.label === 'Due soon').length
+  const term = stats?.currentTerm
+  const statusLabels = deadlines.map((a) => getAssessmentStatus(a, isTeacher).label)
   const pendingAssessmentCount = deadlines.filter((a) => (a.pending ?? 0) > 0).length
 
   return (
-    <div className="dash-wrap" style={{ paddingBottom: 90 }}>
-      <header
-        style={{
-          marginBottom: 24,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>{getGreeting()}</h1>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
-            {currentSchool?.school?.name ?? 'Your school'} · {today}
-          </p>
+    <div className="db-wrap">
+      <style>{css}</style>
+
+      <header className="db-hero">
+        <div className="db-hero-body">
+          <p className="db-eyebrow">{schoolName}</p>
+          <h1 className="db-greet">{getGreeting()}</h1>
+          <p className="db-date">{today}</p>
         </div>
-        <span className="badge" style={{ alignSelf: 'center' }}>{roleLabel}</span>
+        <span className="db-role">{roleLabel}</span>
       </header>
 
       {error && (
-        <div className="ui-card" style={{ borderLeft: '4px solid var(--danger)', marginBottom: 20 }}>
+        <div className="db-card" style={{ borderLeft: '4px solid var(--danger)' }}>
           <p className="error-text" style={{ margin: 0 }}>{error}</p>
         </div>
       )}
 
       {stats && (
         <>
+          <section className="db-card">
+            <div className="db-card-head">
+              <div>
+                <h2 className="db-title"><MapPin size={18} className="db-muted" aria-hidden="true" /> School details</h2>
+                <p className="db-sub">Current term and academic year</p>
+              </div>
+            </div>
+            <div className="db-facts" style={{ margin: '0 -20px -20px' }}>
+              <Fact icon={GraduationCap} label="School" value={schoolName} />
+              <Fact icon={Calendar} label="Academic year" value={term?.academic_years?.name} />
+              <Fact icon={Clock} label="Current term" value={term?.name} />
+              <Fact
+                icon={Calendar}
+                label="Term dates"
+                value={term ? `${formatDate(term.start_date)} – ${formatDate(term.end_date)}` : null}
+              />
+            </div>
+          </section>
+
+          {!term && isAdmin && (
+            <EmptyCard message="No active term is set. Add one in the Academic Calendar." />
+          )}
+          {!term && !isAdmin && (
+            <EmptyCard message="No active term has been set by the school administrator." />
+          )}
+
           {isClassTeacher && stats.attendanceToday && !stats.attendanceToday.taken && (
-            <div
-              className="ui-card"
-              style={{
-                marginBottom: 24,
-                borderLeft: '4px solid var(--warning)',
-                background: 'var(--warning-soft)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                flexWrap: 'wrap',
-              }}
-            >
-              <AlertTriangle size={24} style={{ color: 'var(--warning)', flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 200 }}>
+            <div className="db-card db-alert" style={{ borderLeft: '4px solid var(--warning)', background: 'var(--warning-soft)' }}>
+              <AlertTriangle size={24} style={{ color: 'var(--warning)', flexShrink: 0 }} aria-hidden="true" />
+              <div className="db-alert-body">
                 <strong style={{ fontSize: 15 }}>Attendance not taken today</strong>
-                <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                <p className="db-sub" style={{ margin: '4px 0 0' }}>
                   No attendance has been recorded for your class on {formatDate(stats.attendanceToday.date)}.
                 </p>
               </div>
-              <Link
-                to="/app/attendance"
-                className="primary"
-                style={{ padding: '8px 16px', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}
-              >
+              <Link to="/app/attendance" className="primary" style={{ padding: '9px 16px', borderRadius: 10, textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
                 Take attendance
               </Link>
             </div>
@@ -743,151 +657,88 @@ export default function Dashboard() {
 
           {isTeacher && <TeacherAlert rows={stats.teacherRows ?? []} error={stats.teacherError} />}
 
-          <section style={{ marginBottom: 28 }}>
-            {stats.currentTerm ? (
-              <div
-                className="ui-card"
-                style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}
-              >
-                <div>
-                  <div
-                    className="muted"
-                    style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}
-                  >
-                    Current term
-                  </div>
-                  <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>
-                    {stats.currentTerm.name || '—'}
-                  </div>
-                  <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
-                    {stats.currentTerm.academic_years?.name || '—'}
-                  </div>
-                </div>
-                <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                  <Calendar size={16} />
-                  <span>
-                    {formatDate(stats.currentTerm.start_date)} – {formatDate(stats.currentTerm.end_date)}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <EmptyState
-                message={
-                  isAdmin
-                    ? 'No active term is set. Add one in the Academic Calendar.'
-                    : 'No active term has been set by the school administrator.'
-                }
-              />
+          <section className="db-stats">
+            {(isAdmin || isClassTeacher) && (
+              <StatCard icon={Users} label="Students" value={formatCount(stats.students)} to="/app/students" />
+            )}
+            {isAdmin && (
+              <StatCard icon={UserCog} label="Teachers" value={formatCount(stats.teachers)} to="/app/teachers" />
+            )}
+            {isAdmin && (
+              <StatCard icon={GraduationCap} label="Classes" value={formatCount(stats.classes)} to="/app/classes" />
+            )}
+            <StatCard icon={ClipboardList} label="Marks recorded" value={formatCount(stats.marks)} to="/app/marks" />
+            {(isAdmin || isClassTeacher) && (
+              <StatCard icon={UserCheck} label="Attendance records" value={formatCount(stats.presentRecords)} to="/app/attendance" />
             )}
           </section>
 
-          <section style={{ marginBottom: 28 }}>
-            <div className="dash-grid">
-              {(isAdmin || isClassTeacher) && (
-                <div className="dash-col-4">
-                  <StatCard icon={Users} label="Students" value={formatCount(stats.students)} to="/app/students" />
-                </div>
-              )}
-              {isAdmin && (
-                <div className="dash-col-4">
-                  <StatCard icon={UserCog} label="Teachers" value={formatCount(stats.teachers)} to="/app/teachers" />
-                </div>
-              )}
-              {isAdmin && (
-                <div className="dash-col-4">
-                  <StatCard icon={GraduationCap} label="Classes" value={formatCount(stats.classes)} to="/app/classes" />
-                </div>
-              )}
-              <div className="dash-col-4">
-                <StatCard icon={ClipboardList} label="Marks recorded" value={formatCount(stats.marks)} to="/app/marks" />
-              </div>
-              {(isAdmin || isClassTeacher) && (
-                <div className="dash-col-4">
-                  <StatCard
-                    icon={UserCheck}
-                    label="Attendance records"
-                    value={formatCount(stats.presentRecords)}
-                    to="/app/attendance"
-                  />
-                </div>
-              )}
-            </div>
-          </section>
-
-          {isAdmin && (
-            <MarksProgress progress={stats.marksProgress} error={stats.marksError} />
-          )}
+          {isAdmin && <MarksProgress progress={stats.marksProgress} error={stats.marksError} />}
 
           {!isAdmin && deadlines.length > 0 && (
-            <section style={{ marginBottom: 28 }}>
-              <SectionHeader
-                icon={Clock}
-                title="Assessment deadlines"
-                subtitle={
-                  isTeacher
-                    ? 'Marks you still need to record for each assessment.'
-                    : 'Marks and deadlines for your class.'
-                }
-              />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                {statuses.map(({ a, status }) => (
-                  <AssessmentCard key={a.id} a={a} status={status} />
+            <section className="db-card">
+              <div className="db-card-head">
+                <div>
+                  <h2 className="db-title"><Clock size={18} className="db-muted" aria-hidden="true" /> Assessment deadlines</h2>
+                  <p className="db-sub">
+                    {isTeacher
+                      ? `${plural(pendingAssessmentCount, 'assessment')} with marks still to record.`
+                      : 'Marks and deadlines for your class.'}
+                  </p>
+                </div>
+              </div>
+              <div className="db-deadlines">
+                {deadlines.map((a) => (
+                  <DeadlineCard key={a.id} a={a} isTeacher={isTeacher} />
                 ))}
               </div>
             </section>
           )}
 
-          <div className="dash-grid">
+          <div className="db-two">
             {isAdmin && (
-              <div className="dash-col-6">
-                <SectionHeader title="Quick actions" />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <QuickAction icon={Users} label="Add a student" to="/app/students" />
-                  <QuickAction icon={ClipboardList} label="Record marks" to="/app/marks" />
-                  <QuickAction icon={Calendar} label="Academic calendar" to="/app/terms" />
-                  <QuickAction icon={Megaphone} label="Post an announcement" to="/app/announcements" />
+              <section className="db-card" style={{ marginBottom: 0 }}>
+                <h2 className="db-title" style={{ marginBottom: 14 }}>Quick actions</h2>
+                <div className="db-list">
+                  <QuickLink icon={Users} label="Add a student" to="/app/students" />
+                  <QuickLink icon={ClipboardList} label="Record marks" to="/app/marks" />
+                  <QuickLink icon={Calendar} label="Academic calendar" to="/app/terms" />
+                  <QuickLink icon={Megaphone} label="Post an announcement" to="/app/announcements" />
                 </div>
-              </div>
+              </section>
             )}
 
             {isTeacher && (
-              <div className="dash-col-6">
-                <SectionHeader title="My tools" />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <QuickAction icon={ClipboardList} label="Record marks" to="/app/marks" />
-                  <QuickAction icon={Calendar} label="My timetable" to="/app/timetable" />
-                  <QuickAction icon={FileText} label="Announcements" to="/app/announcements" />
+              <section className="db-card" style={{ marginBottom: 0 }}>
+                <h2 className="db-title" style={{ marginBottom: 14 }}>My tools</h2>
+                <div className="db-list">
+                  <QuickLink icon={ClipboardList} label="Record marks" to="/app/marks" />
+                  <QuickLink icon={Calendar} label="My timetable" to="/app/timetable" />
+                  <QuickLink icon={FileText} label="Announcements" to="/app/announcements" />
                 </div>
-              </div>
+              </section>
             )}
 
-            <div className={isAdmin || isTeacher ? 'dash-col-6' : 'dash-col-12'}>
-              <SectionHeader title="Recent announcements" />
+            <section className="db-card" style={{ marginBottom: 0 }}>
+              <h2 className="db-title" style={{ marginBottom: 14 }}>Recent announcements</h2>
               {stats.recentAnnouncements?.length ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="db-list">
                   {stats.recentAnnouncements.map((a) => (
-                    <div key={a.id} className="ui-card" style={{ padding: '12px 16px' }}>
-                      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>{a.title}</div>
-                      <div className="muted" style={{ fontSize: 12 }}>{formatDate(a.created_at)}</div>
+                    <div key={a.id} className="db-news">
+                      <div className="db-news-title">{a.title}</div>
+                      <div className="db-sub" style={{ fontSize: 12 }}>{formatDate(a.created_at)}</div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <EmptyState message="No announcements have been posted yet." />
+                <p className="db-sub" style={{ margin: 0 }}>No announcements have been posted yet.</p>
               )}
-            </div>
+            </section>
           </div>
         </>
       )}
 
       <PageFooter />
-
-      <nav className="bottom-nav">
-        <Link to="/app/dashboard" className="active"><Home size={22} /></Link>
-        <Link to="/app/marks"><ClipboardList size={22} /></Link>
-        <Link to="/app/reports"><BarChart3 size={22} /></Link>
-        <Link to="/app/settings"><Settings size={22} /></Link>
-      </nav>
     </div>
   )
 }
